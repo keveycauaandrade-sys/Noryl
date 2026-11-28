@@ -99,13 +99,14 @@ function fimDaIntro(pulou) {
 
 // ===================================================================
 // TELA 2 — CENA EM VÍDEO
-// 1,7s de tela preta depois da intro; depois o vídeo mostra o rosto, os quadros
-// e o título surgindo e PAUSA aos 3,88s (logo antes do primeiro efeito), esperando o toque.
+// O vídeo começa com a tela preta depois da intro, mostra o rosto, os quadros
+// e o título surgindo e PAUSA aos 7,2s (logo antes do primeiro efeito), esperando o toque.
 // No toque ele continua: efeitos, quadros saem, rosto se aproxima, título sobe, sangue, luz.
 // Quando termina, entra o fundo do menu em loop. Os botões são os elementos reais, por cima.
 // ===================================================================
-const PRETO = 1.7;          // segundos de tela preta antes da interface
-const PAUSA = 3.88;         // segundo do vídeo em que ele espera o toque
+const PRETO = 0;            // a tela preta depois da intro já está no começo do vídeo
+const PAUSA = 7.2;          // segundo do vídeo em que ele espera o toque (logo antes da 1ª falha)
+const DESLOC = 3.133;       // o vídeo novo está 3,133s à frente do vídeo de referência (tela preta)
 let podeTocarTitulo = false;
 
 function iniciaTelaTitulo() {
@@ -149,14 +150,14 @@ function transicaoParaMenu() {
 
     // Menu: cada linha pisca como neon falhando até firmar (quadros de 1/25s)
     const Q = 1 / 25;
-    const pisca = (t0, seq) => desloca(seq.map((o, i) => [t0 + i * Q, o]), agora);
+    const pisca = (t0, seq) => desloca(seq.map((o, i) => [t0 + DESLOC + i * Q, o]), agora);
     anima($('linha-exit'),     pisca(6.08, [0, .7, 1, 0, 1, 0, .7, 1, 0, 0, 0, 0, 1]));
     anima($('linha-continue'), pisca(6.12, [0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1]));
     anima($('linha-newgame'),  pisca(6.28, [0, .3, 1, 0, .8, 1, 1, .6, 0, .6, 1, .6, .6, 1]));
     anima($('linha-settings'), pisca(6.44, [0, .3, 1, 0, 1, 0, .4, 1, 0, 0, 0, .8, 1]));
 
     // Quando o menu firma, libera os toques nas opções
-    at(7.0 - agora, () => $('tela-menu').classList.add('menu-ativo'));
+    at(7.0 + DESLOC - agora, () => $('tela-menu').classList.add('menu-ativo'));
   }, { once: true });
   cena.addEventListener('ended', iniciaLoopDoMenu, { once: true });
   cena.play().catch(() => { cena.muted = true; cena.play(); });
