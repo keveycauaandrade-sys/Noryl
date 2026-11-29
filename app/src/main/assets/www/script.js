@@ -52,7 +52,7 @@ $('tela-inicio').addEventListener('click', () => {
 // No iPhone, cada vídeo com som só pode tocar se for "liberado" dentro de um toque.
 // Aqui todos os vídeos do jogo são liberados no primeiro toque.
 function liberaVideos() {
-  ['cena', 'loop-a', 'loop-b'].forEach((id) => {
+  ['cena', 'loop-a', 'loop-b', 'saida'].forEach((id) => {
     const v = $(id);
     const p = v.play();
     if (p && p.then) p.then(() => { v.pause(); v.currentTime = 0; }).catch(() => {});
@@ -106,13 +106,13 @@ function fimDaIntro(pulou) {
 // ===================================================================
 const PRETO = 0;            // a tela preta depois da intro já está no começo do vídeo
 const PAUSA = 7.2;          // segundo do vídeo em que ele espera o toque (logo antes da 1ª falha)
-const DESLOC = 3.133;       // o vídeo novo está 3,133s à frente do vídeo de referência (tela preta)
+const DESLOC = 3.067;       // o vídeo da interface está 3,067s à frente do vídeo de referência (tela preta)
 let podeTocarTitulo = false;
 
 function iniciaTelaTitulo() {
   const cena = $('cena');
   cena.currentTime = 0;
-  ['loop-a', 'loop-b'].forEach((id) => $(id).load());   // deixa o loop carregando
+  ['loop-a', 'loop-b', 'saida'].forEach((id) => $(id).load());   // deixa o loop e a saída carregando
   at(PRETO, () => {
     cena.play().catch(() => { cena.muted = true; cena.play(); });
     pausaEm(cena, PAUSA, () => { podeTocarTitulo = true; });
@@ -163,6 +163,8 @@ function transicaoParaMenu() {
   cena.play().catch(() => { cena.muted = true; cena.play(); });
 }
 
+let loopAtivo = false;
+
 // Fundo do menu em loop: dois vídeos se revezam. Um pouco antes de um acabar,
 // o outro começa do zero e só aparece quando o primeiro quadro dele já está na tela.
 function iniciaLoopDoMenu() {
@@ -178,7 +180,9 @@ function iniciaLoopDoMenu() {
     else video.addEventListener('playing', quandoDesenhar, { once: true });
   };
 
+  loopAtivo = true;
   const vigia = () => {
+    if (!loopAtivo) return;
     if (atual.duration && atual.currentTime >= atual.duration - 0.12) {
       const sai = atual;
       proximo.currentTime = 0;
@@ -250,15 +254,46 @@ $('tela-menu').addEventListener('click', () => {
 // ===================================================================
 const NOMES = { newgame: 'NEW GAME', continue: 'CONTINUE', settings: 'SETTINGS', exit: 'EXIT' };
 
+// Ao confirmar: toca a animação de saída do vídeo (título se desfazendo, rosto
+// escurecendo até o preto) e os botões apagam piscando junto. Depois vai para a outra tela.
 function confirma(item) {
   ocupado = true;
-  cortina(true);
-  at(0.85, () => {
+  const saida = $('saida');
+  saida.currentTime = 0;
+  saida.play().catch(() => { saida.muted = true; saida.play(); });
+  const quandoDesenhar = () => {
+    saida.classList.add('visivel');
+    loopAtivo = false;
+    ['loop-a', 'loop-b'].forEach((id) => { $(id).pause(); $(id).classList.remove('visivel'); });
+  };
+  if (saida.requestVideoFrameCallback) saida.requestVideoFrameCallback(quandoDesenhar);
+  else saida.addEventListener('playing', quandoDesenhar, { once: true });
+
+  // botões apagam com falha, junto com as letras do título
+  document.querySelectorAll('.linha').forEach((l) =>
+    l.animate([{ opacity: 1 }, { opacity: 0.2 }, { opacity: 0.8 }, { opacity: 0 }],
+      { delay: 60, duration: 380, fill: 'forwards', id: 'apaga' }));
+
+  saida.addEventListener('ended', () => {
     $('provisoria-texto').textContent = NOMES[item] + ' — EM BREVE';
     mostraTela('tela-provisoria');
-    cortina(false);
-    at(0.8, () => { ocupado = false; });
+    at(0.4, () => { ocupado = false; });
+  }, { once: true });
+}
+
+// Volta ao menu (por enquanto, das telas provisórias): o fundo em loop e os botões
+// reaparecem saindo do preto.
+function voltaAoMenu() {
+  seleciona(null);
+  const saida = $('saida');
+  saida.pause();
+  saida.classList.remove('visivel');
+  document.querySelectorAll('.linha').forEach((l) => {
+    l.getAnimations().forEach((a) => { if (a.id === 'apaga') a.cancel(); });
+    l.style.opacity = 1;
   });
+  mostraTela('tela-menu');
+  iniciaLoopDoMenu();
 }
 
 $('tela-provisoria').addEventListener('click', () => {
@@ -266,8 +301,7 @@ $('tela-provisoria').addEventListener('click', () => {
   ocupado = true;
   cortina(true);
   at(0.85, () => {
-    seleciona(null);
-    mostraTela('tela-menu');
+    voltaAoMenu();
     cortina(false);
     at(0.8, () => { ocupado = false; });
   });

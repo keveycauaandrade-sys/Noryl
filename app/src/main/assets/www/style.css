@@ -102,6 +102,7 @@ html, body {
 /* os vídeos do loop ficam escondidos até a vez deles */
 .loop { opacity: 0; }
 .loop.visivel { opacity: 1; }
+#saida { z-index: 1; }
 
 /* MENU: começa invisível; o script.js anima */
 .linha { opacity: 0; }
