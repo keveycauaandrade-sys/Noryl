@@ -41,6 +41,10 @@ const SOM = {
     if (!AC) return;
     this.ctx = new AC();
     this.ctx.resume && this.ctx.resume();
+    // decodifica os sons só depois de 2s, para não atrasar o começo da intro
+    setTimeout(() => this.carregar(), 2000);
+  },
+  carregar() {
     Object.entries(SONS_DADOS).forEach(([nome, url]) => {
       fetch(url).then((r) => r.arrayBuffer())
         .then((b) => new Promise((ok, erro) => this.ctx.decodeAudioData(b, ok, erro)))
@@ -102,20 +106,10 @@ $('tela-inicio').addEventListener('click', () => {
   if (!noApp) {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
   }
-  SOM.iniciar();
-  liberaVideos();
-  iniciaIntro();
+  iniciaIntro();          // primeiro de tudo: a intro começa na hora
+  SOM.iniciar();          // libera o som (os efeitos são preparados depois que a intro já está rodando)
 }, { once: true });
 
-// No iPhone, cada vídeo com som só pode tocar se for "liberado" dentro de um toque.
-// Aqui todos os vídeos do jogo são liberados no primeiro toque.
-function liberaVideos() {
-  ['cena', 'loop-a', 'loop-b', 'saida'].forEach((id) => {
-    const v = $(id);
-    const p = v.play();
-    if (p && p.then) p.then(() => { v.pause(); v.currentTime = 0; }).catch(() => {});
-  });
-}
 
 // ===================================================================
 // TELA 1 — VÍDEO DE APRESENTAÇÃO (com botão discreto de pular)
@@ -128,7 +122,8 @@ function iniciaIntro() {
   mostraTela('tela-intro');
   video.currentTime = 0;
   video.play().catch(() => { video.muted = true; video.play(); }); // se o som for bloqueado, roda mudo
-  $('cena').load();                    // já deixa a cena do título carregando
+  // a cena do título começa a carregar só quando a intro já está rodando
+  video.addEventListener('playing', () => at(2.5, () => { if (!introAcabou) $('cena').load(); }), { once: true });
   at(3, () => $('pular').classList.add('visivel'));
   video.addEventListener('ended', () => fimDaIntro(false), { once: true });
   // Se o aparelho abrir o vídeo no player dele e o jogador fechar, segue para o título
