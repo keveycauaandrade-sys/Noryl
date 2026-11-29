@@ -31,6 +31,8 @@ const desloca = (keys, d) => keys.map(([t, v]) => [t - d, v]);
 // SONS (Web Audio: tempo exato e trilha em loop sem emenda)
 // Posições medidas nos seus vídeos de referência.
 // ===================================================================
+const TRILHA_FIM = 76.74;   // segundo em que a música da trilha termina (depois disso é só o vazio)
+
 const SOM = {
   ctx: null, buffers: {}, trilha: null, agendados: [],
   iniciar() {                       // chamado no primeiro toque (libera o som)
@@ -67,7 +69,17 @@ const SOM = {
   },
   comecarTrilha(atraso) {
     if (this.trilha) return;
-    this.trilha = this.tocar('trilha', atraso, 0, { loop: true });
+    const fonte = this.tocar('trilha', atraso, 0, { loop: true });
+    if (!fonte) return;
+    // A trilha repete a partir do ponto em que a música termina (76,74s),
+    // pulando o vazio do final. O início é contado do primeiro som real do arquivo.
+    const dados = fonte.buffer.getChannelData(0);
+    let inicio = 0;
+    while (inicio < dados.length && Math.abs(dados[inicio]) < 0.0005) inicio++;
+    const ini = inicio / fonte.buffer.sampleRate;
+    fonte.loopStart = ini;
+    fonte.loopEnd = Math.min(fonte.buffer.duration, ini + TRILHA_FIM);
+    this.trilha = fonte;
   }
 };
 
@@ -150,7 +162,7 @@ function fimDaIntro(pulou) {
 // No toque ele continua: efeitos, quadros saem, rosto se aproxima, título sobe, sangue, luz.
 // Quando termina, entra o fundo do menu em loop. Os botões são os elementos reais, por cima.
 // ===================================================================
-const PRETO = 0;            // a tela preta depois da intro já está no começo do vídeo
+const PRETO = 0.49;         // tela preta extra antes do vídeo da interface (o vídeo já começa com mais 3,4s de preto)
 const PAUSA = 7.2;          // segundo do vídeo em que ele espera o toque (logo antes da 1ª falha)
 const DESLOC = 3.067;       // o vídeo da interface está 3,067s à frente do vídeo de referência (tela preta)
 let podeTocarTitulo = false;
@@ -160,10 +172,10 @@ function iniciaTelaTitulo() {
   cena.currentTime = 0;
   ['loop-a', 'loop-b', 'saida'].forEach((id) => $(id).load());   // deixa o loop e a saída carregando
   at(PRETO, () => {
-    // rádio na tela preta (começa junto com o vídeo) e a trilha logo depois, aos 3,02s, em loop
+    // rádio na tela preta e a trilha aos 3,2s (logo antes da interface surgir), em loop
     cena.addEventListener('playing', () => {
-      SOM.tocar('radio', 0);
-      SOM.comecarTrilha(3.02);
+      SOM.tocar('radio', 0.07);
+      SOM.comecarTrilha(3.2);
     }, { once: true });
     cena.play().catch(() => { cena.muted = true; cena.play(); });
     pausaEm(cena, PAUSA, () => { podeTocarTitulo = true; });
