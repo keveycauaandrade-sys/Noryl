@@ -26,6 +26,51 @@ function anima(el, keys) {
 // Desloca os tempos de uma lista de pontos (para a parte que começa no toque).
 const desloca = (keys, d) => keys.map(([t, v]) => [t - d, v]);
 
+
+// ===================================================================
+// SONS (Web Audio: tempo exato e trilha em loop sem emenda)
+// Posições medidas nos seus vídeos de referência.
+// ===================================================================
+const SOM = {
+  ctx: null, buffers: {}, trilha: null, agendados: [],
+  iniciar() {                       // chamado no primeiro toque (libera o som)
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.ctx.resume && this.ctx.resume();
+    Object.entries(SONS_DADOS).forEach(([nome, url]) => {
+      fetch(url).then((r) => r.arrayBuffer())
+        .then((b) => new Promise((ok, erro) => this.ctx.decodeAudioData(b, ok, erro)))
+        .then((buf) => { this.buffers[nome] = buf; })
+        .catch(() => {});
+    });
+  },
+  // toca um som daqui a "atraso" segundos, começando "offset" segundos dentro do arquivo
+  tocar(nome, atraso = 0, offset = 0, opcoes = {}) {
+    const buf = this.buffers[nome];
+    if (!this.ctx || !buf) return null;
+    const fonte = this.ctx.createBufferSource();
+    fonte.buffer = buf;
+    if (opcoes.loop) fonte.loop = true;
+    const ganho = this.ctx.createGain();
+    ganho.gain.value = opcoes.volume ?? 1;
+    fonte.connect(ganho).connect(this.ctx.destination);
+    const quando = this.ctx.currentTime + Math.max(0, atraso);
+    fonte.start(quando, Math.max(0, offset - Math.min(0, atraso)));
+    if (opcoes.grupo) this.agendados.push(fonte);
+    return fonte;
+  },
+  pararGrupo() {                    // cancela os sons já agendados do loop
+    this.agendados.forEach((f) => { try { f.stop(); } catch (e) {} });
+    this.agendados = [];
+  },
+  comecarTrilha(atraso) {
+    if (this.trilha) return;
+    this.trilha = this.tocar('trilha', atraso, 0, { loop: true });
+  }
+};
+
 // ---------- TROCA DE TELAS ----------
 function mostraTela(id) {
   document.querySelectorAll('.tela').forEach((t) => t.classList.toggle('escondida', t.id !== id));
@@ -45,6 +90,7 @@ $('tela-inicio').addEventListener('click', () => {
   if (!noApp) {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
   }
+  SOM.iniciar();
   liberaVideos();
   iniciaIntro();
 }, { once: true });
@@ -114,6 +160,11 @@ function iniciaTelaTitulo() {
   cena.currentTime = 0;
   ['loop-a', 'loop-b', 'saida'].forEach((id) => $(id).load());   // deixa o loop e a saída carregando
   at(PRETO, () => {
+    // rádio na tela preta (começa junto com o vídeo) e a trilha logo depois, aos 3,02s, em loop
+    cena.addEventListener('playing', () => {
+      SOM.tocar('radio', 0);
+      SOM.comecarTrilha(3.02);
+    }, { once: true });
     cena.play().catch(() => { cena.muted = true; cena.play(); });
     pausaEm(cena, PAUSA, () => { podeTocarTitulo = true; });
   });
@@ -147,6 +198,7 @@ function transicaoParaMenu() {
   const cena = $('cena');
   cena.addEventListener('playing', () => {
     const agora = cena.currentTime;
+    SOM.tocar('transicao', 7.25 - agora);   // título subindo (aos 7,25s do vídeo)
 
     // Menu: cada linha pisca como neon falhando até firmar (quadros de 1/25s)
     const Q = 1 / 25;
@@ -164,6 +216,14 @@ function transicaoParaMenu() {
 }
 
 let loopAtivo = false;
+
+// Sons das falhas do loop: falha 01 no clarão do começo e falha 02 no clarão dos 7,73s.
+// São agendados a cada volta do loop.
+function somDoLoop() {
+  SOM.pararGrupo();
+  SOM.tocar('falha01', 0, 0.108, { grupo: true });
+  SOM.tocar('falha02', 7.734, 0, { grupo: true });
+}
 
 // Fundo do menu em loop: dois vídeos se revezam. Um pouco antes de um acabar,
 // o outro começa do zero e só aparece quando o primeiro quadro dele já está na tela.
@@ -187,7 +247,7 @@ function iniciaLoopDoMenu() {
       const sai = atual;
       proximo.currentTime = 0;
       proximo.play().catch(() => { proximo.muted = true; proximo.play(); });
-      mostra(proximo, () => { sai.classList.remove('visivel'); sai.pause(); });
+      mostra(proximo, () => { sai.classList.remove('visivel'); sai.pause(); somDoLoop(); });
       [atual, proximo] = [proximo, atual];
     }
     requestAnimationFrame(vigia);
@@ -195,7 +255,7 @@ function iniciaLoopDoMenu() {
 
   a.currentTime = 0;
   a.play().catch(() => { a.muted = true; a.play(); });
-  mostra(a, () => { $('cena').style.visibility = 'hidden'; });
+  mostra(a, () => { $('cena').style.visibility = 'hidden'; somDoLoop(); });
   requestAnimationFrame(vigia);
 }
 
@@ -258,12 +318,18 @@ const NOMES = { newgame: 'NEW GAME', continue: 'CONTINUE', settings: 'SETTINGS',
 // escurecendo até o preto) e os botões apagam piscando junto. Depois vai para a outra tela.
 function confirma(item) {
   ocupado = true;
+  SOM.tocar('saida');          // o som de saída começa 0,43s antes da imagem, como no vídeo
+  at(0.433, () => tocaSaida(item));
+}
+
+function tocaSaida(item) {
   const saida = $('saida');
   saida.currentTime = 0;
   saida.play().catch(() => { saida.muted = true; saida.play(); });
   const quandoDesenhar = () => {
     saida.classList.add('visivel');
     loopAtivo = false;
+    SOM.pararGrupo();
     ['loop-a', 'loop-b'].forEach((id) => { $(id).pause(); $(id).classList.remove('visivel'); });
   };
   if (saida.requestVideoFrameCallback) saida.requestVideoFrameCallback(quandoDesenhar);
