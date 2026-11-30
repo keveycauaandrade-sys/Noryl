@@ -282,7 +282,7 @@ let ativa = null;      // linha selecionada
 
 // Som de seleção: sorteia um dos 3 sons de botão, sem repetir o mesmo duas vezes seguidas.
 // Começa direto no som (pula o silêncio do início de cada arquivo).
-const SONS_BOTAO = [['botao1', 0.121], ['botao2', 0.128], ['botao3', 0.093]];
+const SONS_BOTAO = [['botao1', 0.121], ['botao2', 0.162], ['botao3', 0.1]];
 let ultimoSomBotao = -1;
 function somDeBotao() {
   let i;
