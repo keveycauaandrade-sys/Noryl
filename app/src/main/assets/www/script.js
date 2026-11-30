@@ -279,6 +279,17 @@ const PINCEL_ENTRA = [   // entrada medida no vídeo: 0,2s, rápida no começo
   { offset: 1,   clipPath: 'inset(0 1160px 0 0)', opacity: 1 }
 ];
 let ativa = null;      // linha selecionada
+
+// Som de seleção: sorteia um dos 3 sons de botão, sem repetir o mesmo duas vezes seguidas.
+// Começa direto no som (pula o silêncio do início de cada arquivo).
+const SONS_BOTAO = [['botao1', 0.121], ['botao2', 0.128], ['botao3', 0.093]];
+let ultimoSomBotao = -1;
+function somDeBotao() {
+  let i;
+  do { i = Math.floor(Math.random() * SONS_BOTAO.length); } while (i === ultimoSomBotao);
+  ultimoSomBotao = i;
+  SOM.tocar(SONS_BOTAO[i][0], 0, SONS_BOTAO[i][1]);
+}
 let ocupado = false;   // trava durante a troca de tela
 
 function seleciona(item) {
@@ -306,7 +317,7 @@ document.querySelectorAll('.toque-opcao').forEach((botao) => {
     if (ocupado) return;
     const item = botao.dataset.item;
     if (ativa && ativa.id === 'linha-' + item) confirma(item);  // 2º toque
-    else seleciona(item);                                       // 1º toque
+    else { somDeBotao(); seleciona(item); }                     // 1º toque
   });
 });
 
@@ -325,8 +336,8 @@ const NOMES = { newgame: 'NEW GAME', continue: 'CONTINUE', settings: 'SETTINGS',
 // escurecendo até o preto) e os botões apagam piscando junto. Depois vai para a outra tela.
 function confirma(item) {
   ocupado = true;
-  SOM.tocar('saida');          // o som de saída começa 0,43s antes da imagem, como no vídeo
-  at(0.433, () => tocaSaida(item));
+  SOM.tocar('saida');          // o som de saída começa um pouco antes da imagem, como no vídeo
+  at(0.3, () => tocaSaida(item));
 }
 
 function tocaSaida(item) {
