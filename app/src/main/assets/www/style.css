@@ -138,51 +138,61 @@ html, body {
 }
 .menu-ativo .toque-opcao { display: block; }
 
-/* ====== TELA SETTINGS ====== */
+/* ====== TELA SETTINGS ======
+   Posições em px do palco, medidas no vídeo de referência (Interface Noryl). */
 #tela-settings { background: #000; }
-#settings-titulo {
-  position: absolute; left: 160px; top: 170px;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-style: italic; font-weight: 500; font-size: 110px; line-height: 1;
-  color: #d6f3ff;
-  text-shadow: 0 0 12px rgba(94, 200, 255, 0.9), 0 0 36px rgba(94, 200, 255, 0.5);
-  animation: neonFalha 5s linear infinite;
-}
-@keyframes neonFalha {
-  0%, 12%, 16%, 40%, 43%, 70%, 100% { opacity: 1; }
-  13% { opacity: 0.3; }
-  14% { opacity: 1; }
-  15% { opacity: 0.5; }
-  41% { opacity: 0.4; }
-  42% { opacity: 0.9; }
-  71% { opacity: 0.5; }
-  72% { opacity: 1; }
-  73% { opacity: 0.2; }
-  74% { opacity: 1; }
-}
-.cfg-linha {
-  position: absolute; left: 0; width: 1920px; height: 110px;
-  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  font-style: italic; color: #d6f3ff;
-}
-.cfg-pincel {            /* faixa atrás da linha selecionada (pode virar <img>) */
-  position: absolute; left: 200px; top: 0; width: 1520px; height: 110px;
-  background: linear-gradient(90deg, rgba(214, 243, 255, 0.22), rgba(214, 243, 255, 0.08) 80%, rgba(214, 243, 255, 0));
-  clip-path: inset(0 100% 0 0);
+#cfg-fundo { z-index: 0; }
+#cfg-pincel-titulo {          /* recorte x 32–1099, y 38–472 da arte das pinceladas */
+  position: absolute; left: 32px; top: 38px; width: 1067px; height: 434px;
+  clip-path: inset(0 1067px 0 0);
   pointer-events: none;
 }
-.cfg-rotulo {
-  position: absolute; left: 260px; top: 0; height: 110px; line-height: 110px;
-  font-size: 64px; font-weight: 300; letter-spacing: 3px;
-  padding-right: 60px;     /* área de toque maior */
-  text-shadow: 0 0 10px rgba(94, 200, 255, 0.5);
+.cfg-palavra { position: absolute; pointer-events: none; }
+.cfg-palavra img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
+
+/* cada linha ocupa o palco inteiro; só o que é tocável recebe toque */
+.cfg-linha { position: absolute; inset: 0; pointer-events: none; }
+.cfg-negrito { position: absolute; opacity: 0; pointer-events: none; }
+
+/* faixa de luz branca: liga a palavra ao controle, por baixo da pincelada */
+.cfg-luz {
+  position: absolute; left: 200px; width: 1520px; height: 110px;
+  background: linear-gradient(90deg, rgba(214, 243, 255, 0.22), rgba(214, 243, 255, 0.08) 80%, rgba(214, 243, 255, 0));
+  clip-path: inset(0 100% 0 0);
 }
-.cfg-linha.ativa .cfg-rotulo { font-weight: 500; text-shadow: 0 0 14px rgba(94, 200, 255, 0.9); }
+/* pincelada de spray das linhas (recorte x 1100–1730, y 371–614 da arte) */
+.cfg-spray {
+  position: absolute; left: 168px; width: 630px; height: 243px;
+  clip-path: inset(0 630px 0 0);
+}
+#cfg-musica  .cfg-luz { top: 323px; }  #cfg-musica  .cfg-spray { top: 289px; }
+#cfg-efeitos .cfg-luz { top: 488px; }  #cfg-efeitos .cfg-spray { top: 447px; }
+#cfg-intro   .cfg-luz { top: 648px; }  #cfg-intro   .cfg-spray { top: 607px; }
+
+/* VOLTAR: pincelada do menu principal, no lugar medido no vídeo */
+.cfg-pincel-menu { position: absolute; inset: 0; transform: translate(-185px, 388px); pointer-events: none; }
+.cfg-pincel-menu img { display: block; width: 1920px; height: 1080px; clip-path: inset(0 1779px 0 0); }
+
+/* áreas de toque invisíveis sobre as palavras */
+.cfg-toque {
+  position: absolute; left: 230px; width: 320px; height: 130px;
+  background: transparent; border: 0; padding: 0; margin: 0;
+  pointer-events: auto; -webkit-tap-highlight-color: transparent; outline: none;
+}
+#cfg-musica  .cfg-toque { top: 313px; }
+#cfg-efeitos .cfg-toque { top: 478px; }
+#cfg-intro   .cfg-toque { top: 638px; }
+#cfg-voltar  .cfg-toque { top: 842px; }
+
+/* controles do lado direito (barras de volume e VER/PULAR) */
+.cfg-controle { opacity: 0; }
 .cfg-barra {
-  position: absolute; left: 820px; top: 10px; width: 740px; height: 90px;
+  position: absolute; left: 820px; width: 740px; height: 90px;
   padding: 0 9px; display: flex; gap: 18px;
-  touch-action: none;
+  touch-action: none; pointer-events: auto;
 }
+#cfg-musica  .cfg-barra { top: 333px; }
+#cfg-efeitos .cfg-barra { top: 498px; }
 .cfg-traco {
   width: 56px; height: 90px; flex: none;
   background: #d6f3ff; transform: skewX(-12deg);
@@ -191,10 +201,12 @@ html, body {
   pointer-events: none;
 }
 .cfg-traco.aceso { opacity: 1; }
-.cfg-opcoes { position: absolute; left: 820px; top: 0; height: 110px; display: flex; gap: 80px; }
+.cfg-opcoes { position: absolute; left: 820px; top: 648px; height: 110px; display: flex; gap: 80px; }
 .cfg-opcao {
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-style: italic; color: #d6f3ff;
   line-height: 110px; font-size: 64px; font-weight: 500; letter-spacing: 3px;
   opacity: 0.15; text-shadow: 0 0 14px rgba(94, 200, 255, 0.9);
+  pointer-events: auto; padding: 0 20px; margin: 0 -20px;
 }
 .cfg-opcao.aceso { opacity: 1; }
 

@@ -448,54 +448,267 @@ $('tela-provisoria').addEventListener('click', saiParaMenu);
 
 // ===================================================================
 // TELA SETTINGS — MÚSICA, EFEITOS (barras de 0 a 10), INTRO (VER/PULAR) e VOLTAR
-// Fundo preto (o último quadro do vídeo de saída some junto com a tela do menu).
-// Arte provisória em CSS: dá para trocar por <img> dentro de cada elemento.
+// Fundo em vídeo (fumaça e bordas): toca a entrada e congela; a parte final só toca
+// ao voltar para o menu. As palavras acendem letra por letra como neon falhando,
+// exatamente como no vídeo de referência (tempos medidos quadro a quadro, 25 qps).
+// Mecânica igual à do menu: tocar na palavra traz a pincelada e o negrito.
 // ===================================================================
+// Dados medidos quadro a quadro (25 qps) no vídeo de referência da Settings.
+// caixa = [x0, y0, x1, y1] do recorte no palco; letras = recorte de cada letra (clip-path);
+// entra / sai = opacidade de cada letra a cada quadro (1/25 s), na entrada e na saída.
+const CFG_PALAVRAS = {
+  settings: {
+    caixa: [154, 91, 731, 331],
+    letras: ['-38px 0px 116px 0px 111px 240px -43px 240px', '116px 0px 178px 0px 173px 240px 111px 240px', '178px 0px 241px 0px 236px 240px 173px 240px', '241px 0px 302px 0px 297px 240px 236px 240px', '302px 0px 332px 0px 327px 240px 297px 240px', '332px 0px 401px 0px 396px 240px 327px 240px', '401px 0px 464px 0px 459px 240px 396px 240px', '464px 0px 619px 0px 614px 240px 459px 240px'],
+    entra: [[0,0,0,0,0,1,0,0,0,.8,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,.5,1,1,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,.4,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,.7,.8,1,0,.7,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,.7,0,1,0,.2,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,.2,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]],
+    sai: [[1,1,.8,0,0,0,0,0,0,0,0], [1,1,1,0,.8,0,0,0,0,0,0], [1,1,1,1,1,1,0,0,0,0,0], [1,1,1,1,1,0,.8,0,0,0,0], [1,1,1,1,1,1,.8,0,0,0,0], [1,1,1,1,1,1,0,.8,0,0,0], [1,1,1,1,1,1,1,1,.8,0,0], [1,1,1,1,1,1,1,1,0,.8,0]]
+  },
+  musica: {
+    caixa: [258, 316, 494, 440],
+    negrito: [250, 314, 499, 440],
+    letras: ['-39px 0px 67px 0px 65px 124px -41px 124px', '67px 0px 101px 0px 98px 124px 65px 124px', '101px 0px 133px 0px 130px 124px 98px 124px', '133px 0px 148px 0px 146px 124px 130px 124px', '148px 0px 179px 0px 177px 124px 146px 124px', '179px 0px 277px 0px 275px 124px 177px 124px'],
+    entra: [[0,0,0,0,0,0,0,.7,0,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,1,1,.2,1,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,1,.8,.5,0,0,.4,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,.5,.8,0,.8,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,.7,0,0,1,0,0,.8,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,.2,1,0,.6,1,1,1,1,1,1,1]],
+    sai: [[1,1,.3,0,0,0,0,0,0,0,0], [1,0,0,.7,0,0,0,0,0,0,0], [1,1,1,1,.8,.7,0,0,0,0,0], [1,1,1,1,1,1,0,0,.7,0,0], [1,1,1,1,1,1,1,.7,0,0,0], [1,1,1,1,1,1,0,0,.7,.7,0]]
+  },
+  efeitos: {
+    caixa: [253, 486, 510, 600],
+    negrito: [246, 486, 517, 600],
+    letras: ['-38px 0px 62px 0px 59px 114px -42px 114px', '62px 0px 93px 0px 89px 114px 59px 114px', '93px 0px 123px 0px 120px 114px 89px 114px', '123px 0px 139px 0px 136px 114px 120px 114px', '139px 0px 169px 0px 165px 114px 136px 114px', '169px 0px 200px 0px 196px 114px 165px 114px', '200px 0px 299px 0px 295px 114px 196px 114px'],
+    entra: [[0,0,0,0,0,0,0,0,1,0,1,0,.7,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,.8,1,.6,0,.4,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,.6,0,.4,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,.2,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,0,.8,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,.7,1,1,1,1,1,1,1]],
+    sai: [[1,.8,0,0,0,0,0,0,0,0,0], [1,0,0,.8,.8,0,0,0,0,0,0], [1,1,1,1,.6,0,0,0,0,0,0], [1,1,1,1,1,0,0,.7,.7,0,0], [1,1,1,1,1,1,1,.8,0,0,0], [1,1,1,1,0,0,.8,.8,0,0,0], [1,1,1,1,1,1,1,1,1,.8,0]]
+  },
+  intro: {
+    caixa: [254, 647, 459, 761],
+    negrito: [247, 646, 464, 760],
+    letras: ['-40px 0px 44px 0px 44px 114px -40px 114px', '44px 0px 82px 0px 82px 114px 44px 114px', '82px 0px 112px 0px 112px 114px 82px 114px', '112px 0px 144px 0px 144px 114px 112px 114px', '144px 0px 245px 0px 245px 114px 144px 114px'],
+    entra: [[0,0,0,0,0,0,0,0,.3,1,0,1,1,.4,1,0,0,0,0,.7,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,.3,1,0,1,1,.4,1,0,0,0,0,.7,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,.3,1,0,1,1,.4,1,0,0,0,0,.7,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,.3,1,0,1,1,.4,1,0,0,0,0,.7,1,1,1,1,1,1,1,1,1,1], [0,0,0,0,0,0,0,0,.3,1,0,1,1,.4,1,0,0,0,0,.6,1,1,1,1,1,1,1,1,1,1]],
+    sai: [[1,1,1,1,1,1,.7,.7,0,0,0], [1,1,1,1,1,1,.7,.7,0,0,0], [1,1,1,1,1,1,.7,.7,0,0,0], [1,1,1,1,1,1,.7,.7,0,0,0], [1,1,1,1,1,1,.7,.7,0,0,0]]
+  },
+  voltar: {
+    caixa: [259, 858, 466, 955],
+    letras: ['-33px 0px 57px 0px 43px 97px -47px 97px', '57px 0px 85px 0px 72px 97px 43px 97px', '85px 0px 132px 0px 118px 97px 72px 97px', '132px 0px 160px 0px 146px 97px 118px 97px', '160px 0px 254px 0px 240px 97px 146px 97px'],
+    entra: [[0,.6,1,1,0,1,0,0,0,0,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,.6,1,1,0,1,0,0,0,0,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,.6,1,1,0,1,0,0,0,0,0,.5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,.6,1,1,0,1,0,0,0,0,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1], [0,.6,1,1,0,1,0,0,0,0,0,.6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]],
+    sai: [[.2,.2,.2,.2,.6,.6,.6,.6,0,0,0], [.2,.2,.2,.2,.6,.6,.6,.5,0,0,0], [.2,.2,.2,.2,.6,.6,.6,.5,0,0,0], [.2,.2,.2,.2,.6,.6,.6,.5,0,0,0], [.2,.2,.2,.2,.6,.6,.6,.5,0,0,0]]
+  },
+};
+
+const QUADRO = 1 / 25;
+const CFG_CONGELA = 5.36;       // segundo do fundo em que a entrada acabou (fica parado daqui)
+const CFG_SAIDA_FUNDO = 5.40;   // segundo do fundo em que começa a animação de saída
+const CFG_LIBERA = 1.0;         // toques liberados quando as letras terminam de acender
+const CFG_TROCA = 0.12;         // a pincelada nova entra quando a antiga está quase recolhida
 const TRACOS = 10;
-const TRACO_PASSO = 74;       // 56px de traço + 18px de vão
-const TRACO_MARGEM = 9;       // folga da barra antes do 1º traço
+const TRACO_PASSO = 74;         // 56px de traço + 18px de vão
+const TRACO_MARGEM = 9;         // folga da barra antes do 1º traço
 const INTERVALO_SOM_EFEITO = 0.12;   // segundos entre sons de teste ao arrastar EFEITOS
-const PINCEL_CFG = [{ clipPath: 'inset(0 100% 0 0)', opacity: 0.6 }, { clipPath: 'inset(0 0 0 0)', opacity: 1 }];
-const nivelAntes = { musica: CONFIG.musica || CONFIG_PADRAO.musica, efeitos: CONFIG.efeitos || CONFIG_PADRAO.efeitos };
-let cfgAtiva = null;          // linha selecionada da Settings
+
+// Pincelada do título (recorte x 32–1099): borda direita medida em cada quadro.
+// Entra dos 0,76s a 1,0s e sai dos 2,60s aos 2,76s.
+const TITULO_BORDA = [[0, 32], [0.76, 32], [0.80, 447], [0.84, 625], [0.88, 768], [0.92, 867],
+  [0.96, 940], [1.00, 1099], [2.60, 1099], [2.64, 835], [2.68, 625], [2.72, 430], [2.76, 32]];
+// Pincelada de spray das linhas (recorte começa no x 168, largura 630): borda direita por quadro
+const SPRAY_ENTRA = [169, 260, 460, 625, 798];
+const SPRAY_SAI = [798, 625, 495, 320, 169];
+// VOLTAR (pincelada do menu, deslocada 185px): recolhe na saída da tela, borda direita por quadro
+const VOLTAR_SAI = [[0, 575], [0.16, 575], [0.20, 550], [0.24, 534], [0.28, 455], [0.32, 271], [0.36, 96], [0.40, -44]];
+
+const letrasCfg = {};           // nome da palavra -> [img de cada letra]
+let cfgAtiva = null;            // linha selecionada da Settings
+let cfgAnims = [];              // animações da tela (para cancelar ao sair)
+let cfgSaindo = false;
 let ultimoSomEfeito = 0;
 
+// ---------- MONTAGEM: cada letra é a imagem da palavra recortada ----------
+document.querySelectorAll('#tela-settings .cfg-palavra').forEach((caixa) => {
+  const nome = caixa.dataset.palavra;
+  const p = CFG_PALAVRAS[nome];
+  const [x0, y0, x1, y1] = p.caixa;
+  Object.assign(caixa.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
+  letrasCfg[nome] = p.letras.map((poligono) => {
+    const img = caixa.appendChild(document.createElement('img'));
+    img.src = 'img/cfg-' + nome + '.png';
+    img.alt = '';
+    img.style.clipPath = img.style.webkitClipPath = 'polygon(' + poligono.replace(/px (\d+)px ?/g, 'px $1px,').replace(/,$/, '') + ')';
+    return img;
+  });
+  const negrito = caixa.parentNode.querySelector('.cfg-negrito');
+  if (negrito && p.negrito) {
+    const [a, b, c, d] = p.negrito;
+    Object.assign(negrito.style, { left: a + 'px', top: b + 'px', width: (c - a) + 'px', height: (d - b) + 'px' });
+  }
+});
 ['musica', 'efeitos'].forEach((canal) => {
   const barra = $('cfg-' + canal).querySelector('.cfg-barra');
   for (let i = 0; i < TRACOS; i++) barra.appendChild(document.createElement('div')).className = 'cfg-traco';
 });
 
+// ---------- AJUDANTES ----------
+// Opacidade quadro a quadro (cada valor dura 1/25 s), começando daqui a "atraso" segundos.
+function animaQuadros(el, valores, atraso = 0) {
+  const n = valores.length;
+  const quadros = valores.map((o, i) => ({ offset: i / n, opacity: o, easing: 'steps(1, end)' }));
+  quadros.push({ offset: 1, opacity: valores[n - 1] });
+  const a = el.animate(quadros, { delay: atraso * 1000, duration: n * QUADRO * 1000, fill: 'both' });
+  cfgAnims.push(a);
+  return a;
+}
+// recorte da direita a partir da borda direita (px do palco) de um elemento que começa em "esq"
+const corte = (borda, esq, largura) => 'inset(0 ' + Math.max(0, Math.min(largura, esq + largura - borda)) + 'px 0 0)';
+function animaBorda(el, bordas, esq, largura, duracao, atraso = 0) {
+  const quadros = bordas.map((b, i) => ({ offset: i / (bordas.length - 1), clipPath: corte(b, esq, largura) }));
+  const a = el.animate(quadros, { delay: atraso * 1000, duration: duracao * 1000, fill: 'both' });
+  cfgAnims.push(a);
+  return a;
+}
+// mesma coisa, mas com [segundo, borda]
+function animaBordaTempo(el, pontos, esq, largura) {
+  const total = pontos[pontos.length - 1][0];
+  const quadros = pontos.map(([t, b]) => ({ offset: t / total, clipPath: corte(b, esq, largura) }));
+  const a = el.animate(quadros, { duration: total * 1000, fill: 'both' });
+  cfgAnims.push(a);
+  return a;
+}
+const ultimaCurva = (nome, tipo) => { const c = CFG_PALAVRAS[nome][tipo]; return c[c.length - 1]; };
+const linhaCfg = (nome) => $('cfg-' + nome);
+
 function desenhaSettings() {
   ['musica', 'efeitos'].forEach((canal) => {
-    $('cfg-' + canal).querySelectorAll('.cfg-traco').forEach((t, i) => t.classList.toggle('aceso', i < CONFIG[canal]));
+    linhaCfg(canal).querySelectorAll('.cfg-traco').forEach((t, i) => t.classList.toggle('aceso', i < CONFIG[canal]));
   });
   $('cfg-ver').classList.toggle('aceso', !CONFIG.pularIntro);
   $('cfg-pular').classList.toggle('aceso', CONFIG.pularIntro);
 }
 
-function selecionaCfg(id) {
-  const nova = id ? $(id) : null;
+// ---------- SELEÇÃO: pincelada + faixa de luz + palavra em negrito ----------
+// Anima a entrada (ou saída) da seleção de uma linha.
+function marcaLinha(nome, liga, atraso) {
+  const linha = linhaCfg(nome);
+  const opcoes = { delay: atraso * 1000, fill: 'forwards' };
+  if (nome === 'voltar') {
+    const img = linha.querySelector('.cfg-pincel-menu img');
+    const atual = getComputedStyle(img).clipPath;
+    img.getAnimations().forEach((a) => a.cancel());
+    cfgAnims.push(liga
+      ? img.animate(PINCEL_ENTRA, { ...opcoes, duration: 200 })
+      : img.animate([{ clipPath: atual }, { clipPath: PINCEL_FECHADO }], { ...opcoes, duration: 80, easing: 'ease-in' }));
+    return;
+  }
+  const spray = linha.querySelector('.cfg-spray');
+  const luz = linha.querySelector('.cfg-luz');
+  const negrito = linha.querySelector('.cfg-negrito');
+  const palavra = linha.querySelector('.cfg-palavra');
+  [spray, luz, negrito, palavra].forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  animaBorda(spray, liga ? SPRAY_ENTRA : SPRAY_SAI, 168, 630, 0.16, atraso);
+  cfgAnims.push(luz.animate(
+    liga ? [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }]
+         : [{ clipPath: 'inset(0 0% 0 0)' }, { clipPath: 'inset(0 100% 0 0)' }],
+    { ...opcoes, duration: liga ? 200 : 160, easing: liga ? 'ease-out' : 'ease-in' }));
+  // negrito troca de uma vez: acende 1 quadro depois da pincelada começar,
+  // apaga quando a pincelada termina de recolher (como no vídeo)
+  const troca = (liga ? atraso + QUADRO : atraso + 0.12) * 1000;
+  cfgAnims.push(negrito.animate([{ opacity: liga ? 1 : 0 }, { opacity: liga ? 1 : 0 }], { delay: troca, duration: 1, fill: 'forwards' }));
+  cfgAnims.push(palavra.animate([{ opacity: liga ? 0 : 1 }, { opacity: liga ? 0 : 1 }], { delay: troca, duration: 1, fill: 'forwards' }));
+}
+
+function selecionaCfg(nome) {
+  const nova = nome || null;
   if (nova === cfgAtiva) return;
-  if (cfgAtiva) {
-    cfgAtiva.querySelector('.cfg-pincel').getAnimations().forEach((a) => a.cancel());
-    cfgAtiva.classList.remove('ativa');
-  }
-  if (nova) {
-    nova.querySelector('.cfg-pincel').animate(PINCEL_CFG, { duration: 200, easing: 'ease-out', fill: 'forwards' });
-    nova.classList.add('ativa');
-  }
+  const atraso = cfgAtiva ? CFG_TROCA : 0;
+  if (cfgAtiva) marcaLinha(cfgAtiva, false, 0);
+  if (nova) marcaLinha(nova, true, atraso);
   cfgAtiva = nova;
 }
 
+// ---------- ENTRADA ----------
 function abreSettings() {
+  cfgAnims.forEach((a) => a.cancel());
+  cfgAnims = [];
+  cfgAtiva = null;
+  cfgSaindo = false;
   desenhaSettings();
   mostraTela('tela-settings');
-  at(0.4, () => { ocupado = false; });
+
+  const fundo = $('cfg-fundo');
+  fundo.currentTime = 0;
+  fundo.play().catch(() => { fundo.muted = true; fundo.play(); });
+  const congela = () => {           // para o fundo quando a entrada termina (se ainda não saiu)
+    if (cfgSaindo) return;
+    if (fundo.currentTime >= CFG_CONGELA - 0.02) { fundo.pause(); return; }
+    if (fundo.requestVideoFrameCallback) fundo.requestVideoFrameCallback(congela);
+    else requestAnimationFrame(congela);
+  };
+  congela();
+
+  // letras acendendo, como no vídeo
+  Object.keys(letrasCfg).forEach((nome) => {
+    letrasCfg[nome].forEach((img, i) => animaQuadros(img, CFG_PALAVRAS[nome].entra[i]));
+  });
+  // controles da direita acendem junto com a última letra da palavra da linha
+  ['musica', 'efeitos', 'intro'].forEach((nome) => {
+    animaQuadros(linhaCfg(nome).querySelector('.cfg-controle'), ultimaCurva(nome, 'entra'));
+  });
+  animaBordaTempo($('cfg-pincel-titulo'), TITULO_BORDA, 32, 1067);
+  at(CFG_LIBERA, () => { if (!cfgSaindo) ocupado = false; });
 }
 
+// ---------- SAÍDA (2º toque em VOLTAR) ----------
+// As letras apagam piscando, a pincelada do VOLTAR recolhe e o fundo toca a parte final.
+// Quando o fundo termina (preto), o menu principal volta.
+function saiDaSettings() {
+  if (ocupado) return;
+  ocupado = true;
+  cfgSaindo = true;
+  SOM.tocar('saida');
+
+  Object.keys(letrasCfg).forEach((nome) => {
+    letrasCfg[nome].forEach((img, i) => { img.getAnimations().forEach((a) => a.cancel()); animaQuadros(img, CFG_PALAVRAS[nome].sai[i]); });
+  });
+  ['musica', 'efeitos', 'intro'].forEach((nome) => {
+    const linha = linhaCfg(nome);
+    const curva = ultimaCurva(nome, 'sai');
+    ['.cfg-controle', '.cfg-negrito', '.cfg-luz', '.cfg-spray'].forEach((sel) => {
+      const el = linha.querySelector(sel);
+      // a curva de saída multiplica a opacidade atual
+      const base = parseFloat(getComputedStyle(el).opacity) || 0;
+      el.getAnimations().forEach((a) => { if (a.effect && a.effect.getKeyframes().some((k) => 'opacity' in k)) a.cancel(); });
+      animaQuadros(el, curva.map((v) => +(v * base).toFixed(2)));
+    });
+  });
+  const pincelVoltar = linhaCfg('voltar').querySelector('.cfg-pincel-menu img');
+  pincelVoltar.getAnimations().forEach((a) => a.cancel());
+  animaBordaTempo(pincelVoltar, VOLTAR_SAI.map(([t, b]) => [t, b + 185]), 0, 1920);
+
+  const fundo = $('cfg-fundo');
+  if (fundo.currentTime < CFG_SAIDA_FUNDO) fundo.currentTime = CFG_SAIDA_FUNDO;
+  fundo.play().catch(() => {});
+  let voltou = false;
+  const fim = () => {
+    if (voltou) return;
+    voltou = true;
+    fundo.pause();
+    cfgAnims.forEach((a) => a.cancel());
+    cfgAnims = [];
+    cfgAtiva = null;
+    voltaAoMenu();
+    at(0.8, () => { ocupado = false; });
+  };
+  fundo.addEventListener('ended', fim, { once: true });
+  at(8 - CFG_SAIDA_FUNDO + 0.6, fim);   // garantia, se o vídeo não avisar o fim
+}
+
+// ---------- TOQUES ----------
 // o som pode estar suspenso se o aparelho pausou o áudio: retoma no primeiro toque
 $('tela-settings').addEventListener('pointerdown', () => {
   if (SOM.ctx && SOM.ctx.state === 'suspended') SOM.ctx.resume();
+});
+
+// Toque na palavra: seleciona (pincelada + negrito), como no menu. No VOLTAR, o 2º toque confirma.
+['musica', 'efeitos', 'intro', 'voltar'].forEach((nome) => {
+  linhaCfg(nome).querySelector('.cfg-toque').addEventListener('click', () => {
+    if (ocupado) return;
+    if (nome === 'voltar' && cfgAtiva === 'voltar') { saiDaSettings(); return; }
+    if (cfgAtiva !== nome) { somDeBotao(); selecionaCfg(nome); }
+  });
 });
 
 // nível (0 a 10) sob o dedo: à esquerda do 1º traço = 0; os vãos contam para o traço anterior
@@ -518,15 +731,14 @@ function mudaNivel(canal, nivel) {
 }
 
 ['musica', 'efeitos'].forEach((canal) => {
-  const linha = $('cfg-' + canal);
-  const barra = linha.querySelector('.cfg-barra');
+  const barra = linhaCfg(canal).querySelector('.cfg-barra');
   let arrastando = false;
   const move = (e) => { mudaNivel(canal, nivelNaBarra(barra, e.clientX)); };
   barra.addEventListener('pointerdown', (e) => {
     if (ocupado) return;
     arrastando = true;
     try { barra.setPointerCapture(e.pointerId); } catch (err) {}
-    selecionaCfg('cfg-' + canal);
+    selecionaCfg(canal);
     move(e);
   });
   barra.addEventListener('pointermove', (e) => {
@@ -537,32 +749,21 @@ function mudaNivel(canal, nivel) {
   const solta = () => {
     if (!arrastando) return;
     arrastando = false;
-    if (CONFIG[canal] > 0) nivelAntes[canal] = CONFIG[canal];
     salvaConfig();
   };
   barra.addEventListener('pointerup', solta);
   barra.addEventListener('pointercancel', solta);
   barra.addEventListener('lostpointercapture', solta);
-  // toque no rótulo: muda / desfaz o mudo
-  linha.querySelector('.cfg-rotulo').addEventListener('click', () => {
+});
+
+// INTRO: toque em VER ou PULAR escolhe a opção (e seleciona a linha)
+[['cfg-ver', false], ['cfg-pular', true]].forEach(([id, pular]) => {
+  $(id).addEventListener('click', () => {
     if (ocupado) return;
-    selecionaCfg('cfg-' + canal);
-    if (CONFIG[canal] > 0) { nivelAntes[canal] = CONFIG[canal]; mudaNivel(canal, 0); }
-    else mudaNivel(canal, nivelAntes[canal]);
+    if (cfgAtiva !== 'intro') { somDeBotao(); selecionaCfg('intro'); }
+    if (CONFIG.pularIntro === pular) return;
+    CONFIG.pularIntro = pular;
+    desenhaSettings();
     salvaConfig();
   });
-});
-
-$('cfg-intro').addEventListener('click', () => {
-  if (ocupado) return;
-  selecionaCfg('cfg-intro');
-  CONFIG.pularIntro = !CONFIG.pularIntro;
-  desenhaSettings();
-  salvaConfig();
-});
-
-$('cfg-voltar').addEventListener('click', () => {
-  if (ocupado) return;
-  if (cfgAtiva === $('cfg-voltar')) saiParaMenu();      // 2º toque
-  else { somDeBotao(); selecionaCfg('cfg-voltar'); }    // 1º toque
 });
