@@ -33,24 +33,63 @@ const desloca = (keys, d) => keys.map(([t, v]) => [t - d, v]);
 // ===================================================================
 const TRILHA_FIM = 76.74;   // segundo em que a música da trilha termina (depois disso é só o vazio)
 
+// ---------- CONFIGURAÇÕES SALVAS (localStorage) ----------
+const CONFIG_PADRAO = { v: 1, musica: 10, efeitos: 10, pularIntro: false };
+const CONFIG_CHAVE = 'noryl.config';
+const nivelValido = (n, padrao) => {
+  n = Math.round(Number(n));
+  return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : padrao;
+};
+function carregaConfig() {
+  const c = { ...CONFIG_PADRAO };
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CONFIG_CHAVE));
+    if (salvo && typeof salvo === 'object') {
+      c.musica = nivelValido(salvo.musica, c.musica);
+      c.efeitos = nivelValido(salvo.efeitos, c.efeitos);
+      c.pularIntro = salvo.pularIntro === true;
+    }
+  } catch (e) {}
+  return c;
+}
+function salvaConfig() {
+  try { localStorage.setItem(CONFIG_CHAVE, JSON.stringify(CONFIG)); } catch (e) {}
+}
+const CONFIG = carregaConfig();
+const ganhoDoNivel = (n) => (n / 10) * (n / 10);   // curva quadrática: 0..10 -> 0..1
+
 const SOM = {
-  ctx: null, buffers: {}, trilha: null, agendados: [],
+  ctx: null, ganhos: {}, buffers: {}, trilha: null, agendados: [],
   iniciar() {                       // chamado no primeiro toque (libera o som)
     if (this.ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
+    // um canal de volume para a música e outro para os efeitos
+    ['musica', 'efeitos'].forEach((canal) => {
+      const g = this.ctx.createGain();
+      g.gain.value = ganhoDoNivel(CONFIG[canal]);
+      g.connect(this.ctx.destination);
+      this.ganhos[canal] = g;
+    });
     this.ctx.resume && this.ctx.resume();
     // decodifica os sons só depois de 2s, para não atrasar o começo da intro
-    setTimeout(() => this.carregar(), 2000);
+    // (pulando a intro, decodifica na hora: o título já vem logo em seguida)
+    this.prontos = new Promise((ok) => setTimeout(() => this.carregar().then(ok), CONFIG.pularIntro ? 0 : 2000));
   },
+  // decodifica todos os sons; a promessa termina quando todos acabaram (mesmo se algum falhar)
   carregar() {
-    Object.entries(SONS_DADOS).forEach(([nome, url]) => {
+    return Promise.all(Object.entries(SONS_DADOS).map(([nome, url]) =>
       fetch(url).then((r) => r.arrayBuffer())
         .then((b) => new Promise((ok, erro) => this.ctx.decodeAudioData(b, ok, erro)))
         .then((buf) => { this.buffers[nome] = buf; })
-        .catch(() => {});
-    });
+        .catch(() => {})));
+  },
+  // muda o volume de um canal ('musica' ou 'efeitos'), nível 0 a 10; funciona mesmo sem o som iniciado
+  volume(canal, nivel) {
+    CONFIG[canal] = nivelValido(nivel, CONFIG[canal]);
+    const g = this.ganhos[canal];
+    if (this.ctx && g) g.gain.setTargetAtTime(ganhoDoNivel(CONFIG[canal]), this.ctx.currentTime, 0.03);
   },
   // toca um som daqui a "atraso" segundos, começando "offset" segundos dentro do arquivo
   tocar(nome, atraso = 0, offset = 0, opcoes = {}) {
@@ -61,7 +100,7 @@ const SOM = {
     if (opcoes.loop) fonte.loop = true;
     const ganho = this.ctx.createGain();
     ganho.gain.value = opcoes.volume ?? 1;
-    fonte.connect(ganho).connect(this.ctx.destination);
+    fonte.connect(ganho).connect(this.ganhos[opcoes.canal === 'musica' ? 'musica' : 'efeitos'] || this.ctx.destination);
     const quando = this.ctx.currentTime + Math.max(0, atraso);
     fonte.start(quando, Math.max(0, offset - Math.min(0, atraso)));
     if (opcoes.grupo) this.agendados.push(fonte);
@@ -73,7 +112,7 @@ const SOM = {
   },
   comecarTrilha(atraso) {
     if (this.trilha) return;
-    const fonte = this.tocar('trilha', atraso, 0, { loop: true });
+    const fonte = this.tocar('trilha', atraso, 0, { loop: true, canal: 'musica' });
     if (!fonte) return;
     // A trilha repete a partir do ponto em que a música termina (76,74s),
     // pulando o vazio do final. O início é contado do primeiro som real do arquivo.
@@ -105,6 +144,18 @@ $('tela-inicio').addEventListener('click', () => {
   const pedirTelaCheia = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
   if (!noApp) {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
+  }
+  if (CONFIG.pularIntro) {
+    SOM.iniciar();                       // libera o som no mesmo toque
+    $('cena').load();
+    const v = $('intro-video');          // a intro não vai ser usada: libera a memória já
+    v.removeAttribute('src');
+    v.load();
+    $('tela-inicio').classList.add('escondida');   // tela preta enquanto os sons decodificam
+    // o título só começa com o rádio e a trilha prontos (no máximo 4s de espera)
+    const espera = new Promise((ok) => setTimeout(ok, 4000));
+    Promise.race([SOM.prontos || Promise.resolve(), espera]).then(() => fimDaIntro(true));
+    return;
   }
   iniciaIntro();          // primeiro de tudo: a intro começa na hora
   SOM.iniciar();          // libera o som (os efeitos são preparados depois que a intro já está rodando)
@@ -360,6 +411,7 @@ function tocaSaida(item) {
 
   saida.addEventListener('ended', () => {
     $('provisoria-texto').textContent = NOMES[item] + ' — EM BREVE';
+    if (item === 'settings') { abreSettings(); return; }
     mostraTela('tela-provisoria');
     at(0.4, () => { ocupado = false; });
   }, { once: true });
@@ -380,13 +432,137 @@ function voltaAoMenu() {
   iniciaLoopDoMenu();
 }
 
-$('tela-provisoria').addEventListener('click', () => {
+// Sai de uma tela de opção de volta ao menu (cortina fecha, menu volta, cortina abre)
+function saiParaMenu() {
   if (ocupado) return;
   ocupado = true;
   cortina(true);
   at(0.85, () => {
+    selecionaCfg(null);
     voltaAoMenu();
     cortina(false);
     at(0.8, () => { ocupado = false; });
   });
+}
+$('tela-provisoria').addEventListener('click', saiParaMenu);
+
+// ===================================================================
+// TELA SETTINGS — MÚSICA, EFEITOS (barras de 0 a 10), INTRO (VER/PULAR) e VOLTAR
+// Fundo preto (o último quadro do vídeo de saída some junto com a tela do menu).
+// Arte provisória em CSS: dá para trocar por <img> dentro de cada elemento.
+// ===================================================================
+const TRACOS = 10;
+const TRACO_PASSO = 74;       // 56px de traço + 18px de vão
+const TRACO_MARGEM = 9;       // folga da barra antes do 1º traço
+const INTERVALO_SOM_EFEITO = 0.12;   // segundos entre sons de teste ao arrastar EFEITOS
+const PINCEL_CFG = [{ clipPath: 'inset(0 100% 0 0)', opacity: 0.6 }, { clipPath: 'inset(0 0 0 0)', opacity: 1 }];
+const nivelAntes = { musica: CONFIG.musica || CONFIG_PADRAO.musica, efeitos: CONFIG.efeitos || CONFIG_PADRAO.efeitos };
+let cfgAtiva = null;          // linha selecionada da Settings
+let ultimoSomEfeito = 0;
+
+['musica', 'efeitos'].forEach((canal) => {
+  const barra = $('cfg-' + canal).querySelector('.cfg-barra');
+  for (let i = 0; i < TRACOS; i++) barra.appendChild(document.createElement('div')).className = 'cfg-traco';
+});
+
+function desenhaSettings() {
+  ['musica', 'efeitos'].forEach((canal) => {
+    $('cfg-' + canal).querySelectorAll('.cfg-traco').forEach((t, i) => t.classList.toggle('aceso', i < CONFIG[canal]));
+  });
+  $('cfg-ver').classList.toggle('aceso', !CONFIG.pularIntro);
+  $('cfg-pular').classList.toggle('aceso', CONFIG.pularIntro);
+}
+
+function selecionaCfg(id) {
+  const nova = id ? $(id) : null;
+  if (nova === cfgAtiva) return;
+  if (cfgAtiva) {
+    cfgAtiva.querySelector('.cfg-pincel').getAnimations().forEach((a) => a.cancel());
+    cfgAtiva.classList.remove('ativa');
+  }
+  if (nova) {
+    nova.querySelector('.cfg-pincel').animate(PINCEL_CFG, { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    nova.classList.add('ativa');
+  }
+  cfgAtiva = nova;
+}
+
+function abreSettings() {
+  desenhaSettings();
+  mostraTela('tela-settings');
+  at(0.4, () => { ocupado = false; });
+}
+
+// o som pode estar suspenso se o aparelho pausou o áudio: retoma no primeiro toque
+$('tela-settings').addEventListener('pointerdown', () => {
+  if (SOM.ctx && SOM.ctx.state === 'suspended') SOM.ctx.resume();
+});
+
+// nível (0 a 10) sob o dedo: à esquerda do 1º traço = 0; os vãos contam para o traço anterior
+function nivelNaBarra(barra, clientX) {
+  const rect = barra.getBoundingClientRect();
+  const escala = rect.width / barra.offsetWidth || 1;
+  const x = (clientX - rect.left) / escala;
+  if (x < TRACO_MARGEM) return 0;
+  return Math.min(TRACOS, Math.floor((x - TRACO_MARGEM) / TRACO_PASSO) + 1);
+}
+
+function mudaNivel(canal, nivel) {
+  if (nivel === CONFIG[canal]) return;
+  SOM.volume(canal, nivel);
+  desenhaSettings();
+  if (canal === 'efeitos' && SOM.ctx) {
+    const agora = SOM.ctx.currentTime;
+    if (agora - ultimoSomEfeito >= INTERVALO_SOM_EFEITO) { ultimoSomEfeito = agora; somDeBotao(); }
+  }
+}
+
+['musica', 'efeitos'].forEach((canal) => {
+  const linha = $('cfg-' + canal);
+  const barra = linha.querySelector('.cfg-barra');
+  let arrastando = false;
+  const move = (e) => { mudaNivel(canal, nivelNaBarra(barra, e.clientX)); };
+  barra.addEventListener('pointerdown', (e) => {
+    if (ocupado) return;
+    arrastando = true;
+    try { barra.setPointerCapture(e.pointerId); } catch (err) {}
+    selecionaCfg('cfg-' + canal);
+    move(e);
+  });
+  barra.addEventListener('pointermove', (e) => {
+    if (!arrastando || ocupado) return;
+    e.preventDefault();
+    move(e);
+  });
+  const solta = () => {
+    if (!arrastando) return;
+    arrastando = false;
+    if (CONFIG[canal] > 0) nivelAntes[canal] = CONFIG[canal];
+    salvaConfig();
+  };
+  barra.addEventListener('pointerup', solta);
+  barra.addEventListener('pointercancel', solta);
+  barra.addEventListener('lostpointercapture', solta);
+  // toque no rótulo: muda / desfaz o mudo
+  linha.querySelector('.cfg-rotulo').addEventListener('click', () => {
+    if (ocupado) return;
+    selecionaCfg('cfg-' + canal);
+    if (CONFIG[canal] > 0) { nivelAntes[canal] = CONFIG[canal]; mudaNivel(canal, 0); }
+    else mudaNivel(canal, nivelAntes[canal]);
+    salvaConfig();
+  });
+});
+
+$('cfg-intro').addEventListener('click', () => {
+  if (ocupado) return;
+  selecionaCfg('cfg-intro');
+  CONFIG.pularIntro = !CONFIG.pularIntro;
+  desenhaSettings();
+  salvaConfig();
+});
+
+$('cfg-voltar').addEventListener('click', () => {
+  if (ocupado) return;
+  if (cfgAtiva === $('cfg-voltar')) saiParaMenu();      // 2º toque
+  else { somDeBotao(); selecionaCfg('cfg-voltar'); }    // 1º toque
 });
