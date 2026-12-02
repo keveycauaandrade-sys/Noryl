@@ -160,9 +160,9 @@ function cortina(fechar) {
 // O fundo roda até 4,4s (luz formada) e congela; a frase acende entre 1,4s e 2,6s,
 // como no vídeo de referência, e depois pulsa. No toque, o fundo roda o final (8,52s → 9,05s,
 // tudo some no preto), a frase apaga junto e a intro começa.
+// (a saída é feita apagando a tela, com a curva medida no fim do vídeo)
 // ===================================================================
 const INICIO_CONGELA = 4.4;     // a luz já está formada; o vídeo fica parado daqui
-const INICIO_SAIDA = 8.52;      // começo da saída (tudo some até o preto)
 const FRASE_LIBERA = 2.6;       // a frase terminou de acender: o toque já vale
 // opacidade de cada parte da frase a cada quadro (1/25s), a partir de 1,44s (medido na referência)
 const FRASE_ENTRA = [
@@ -203,27 +203,30 @@ $('tela-inicio').addEventListener('pointerdown', () => {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
   }
   SOM.iniciar();
-  if (!CONFIG.pularIntro) {             // "destrava" a intro com som dentro do toque
+  if (!CONFIG.pularIntro) {             // "destrava" a intro com som dentro do toque, sem tocar nada
     const intro = $('intro-video');
     const p = intro.play();
-    if (p && p.then) p.then(() => { if (!podeIniciarIntro) intro.pause(); }).catch(() => {});
-    else intro.pause();
+    intro.pause();
+    if (p && p.catch) p.catch(() => {});
   }
   if (podeTocarInicio) saidaDoInicio();   // antes da frase formar, a saída espera ela terminar
 });
 
-let podeIniciarIntro = false;
+// Saída: a tela inteira (fundo + frase) apaga até o preto com a mesma curva do final do vídeo
+// (0,52s). É feita direto na tela, sem depender de carregar o fim do vídeo, então é sempre na hora.
+// Com a tela preta, a intro começa.
 function saidaDoInicio() {
-  const v = $('inicio-video');
+  const tela = $('tela-inicio');
   const frase = $('toque-frase');
-  const opAtual = parseFloat(getComputedStyle(frase).opacity) || 1;
+  frase.style.opacity = getComputedStyle(frase).opacity;
   frase.classList.remove('pulsando');
-  frase.style.opacity = opAtual;
-  frase.animate(FRASE_SAI.map((o, k) => ({ offset: k / (FRASE_SAI.length - 1), opacity: o * opAtual })),
+  tela.animate(FRASE_SAI.map((o, k) => ({ offset: k / (FRASE_SAI.length - 1), opacity: o })),
     { duration: (FRASE_SAI.length - 1) * 40, fill: 'forwards' });
-  v.currentTime = INICIO_SAIDA;
-  v.play().catch(() => {});
-  v.addEventListener('ended', () => { podeIniciarIntro = true; comecaJogo(); }, { once: true });
+  at((FRASE_SAI.length - 1) * 0.04 + 0.05, () => {
+    $('inicio-video').pause();
+    tela.classList.add('escondida');
+    comecaJogo();
+  });
 }
 
 function comecaJogo() {
