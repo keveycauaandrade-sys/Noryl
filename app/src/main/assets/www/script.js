@@ -155,13 +155,78 @@ function cortina(fechar) {
 // TELA 0 — TOQUE PARA INICIAR
 // O primeiro toque libera o som do vídeo (regra dos navegadores de celular).
 // ===================================================================
-$('tela-inicio').addEventListener('click', () => {
+// ===================================================================
+// TELA 0 — TOQUE PARA INICIAR (vídeo do fundo + frase)
+// O fundo roda até 4,4s (luz formada) e congela; a frase acende entre 1,4s e 2,6s,
+// como no vídeo de referência, e depois pulsa. No toque, o fundo roda o final (8,52s → 9,05s,
+// tudo some no preto), a frase apaga junto e a intro começa.
+// ===================================================================
+const INICIO_CONGELA = 4.4;     // a luz já está formada; o vídeo fica parado daqui
+const INICIO_SAIDA = 8.52;      // começo da saída (tudo some até o preto)
+const FRASE_LIBERA = 2.6;       // a frase terminou de acender: o toque já vale
+// opacidade de cada parte da frase a cada quadro (1/25s), a partir de 1,44s (medido na referência)
+const FRASE_ENTRA = [
+  [0,0,0,0,0,0,.1,.1,.1,.2,.2,.2,.3,.3,.4,.5,.5,.5,.6,.6,.7,.7,.8,.8,.9,.9,.9,1,1,1],
+  [0,0,0,0,0,0,.1,.2,.2,.3,.3,.3,.5,.6,.6,.7,.7,.7,.7,.7,.8,.9,.9,.9,.9,.9,.9,1,1,1],
+  [0,0,.1,.1,.1,.2,.2,.2,.2,.3,.3,.3,.4,.4,.4,.4,.5,.5,.5,.6,.7,.7,.8,.8,.9,1,1,1,1,1],
+  [0,0,0,0,0,0,0,0,0,.1,.1,.2,.3,.3,.4,.5,.5,.5,.6,.6,.7,.7,.8,.9,.9,1,1,1,1,1]
+];
+// apagando na saída (a partir de 8,52s), medido na referência
+const FRASE_SAI = [1, 1, .97, .94, .87, .75, .62, .51, .42, .28, .2, .11, .05, .01, 0];
+let tocouInicio = false, podeTocarInicio = false;
+
+(function iniciaTelaToque() {
+  const v = $('inicio-video');
+  v.currentTime = 0;
+  v.play().catch(() => {});
+  pausaEm(v, INICIO_CONGELA, () => {});
+  document.querySelectorAll('.toque-parte').forEach((img, i) => {
+    const n = FRASE_ENTRA[i].length;
+    img.animate(FRASE_ENTRA[i].map((o, k) => ({ offset: k / (n - 1), opacity: o })),
+      { delay: 1440, duration: (n - 1) * 40, fill: 'both' });
+  });
+  at(FRASE_LIBERA, () => {
+    $('toque-frase').classList.add('pulsando');
+    podeTocarInicio = true;
+    if (tocouInicio) saidaDoInicio();
+  });
+})();
+
+// Toque: libera o som e a intro no próprio toque (regra dos celulares) e roda a saída.
+$('tela-inicio').addEventListener('pointerdown', () => {
+  if (tocouInicio) return;
+  tocouInicio = true;
   // No navegador pede tela cheia; no app Android ele já abre em tela cheia (?app=1)
   const noApp = location.search.includes('app=1');
   const pedirTelaCheia = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
   if (!noApp) {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
   }
+  SOM.iniciar();
+  if (!CONFIG.pularIntro) {             // "destrava" a intro com som dentro do toque
+    const intro = $('intro-video');
+    const p = intro.play();
+    if (p && p.then) p.then(() => { if (!podeIniciarIntro) intro.pause(); }).catch(() => {});
+    else intro.pause();
+  }
+  if (podeTocarInicio) saidaDoInicio();   // antes da frase formar, a saída espera ela terminar
+});
+
+let podeIniciarIntro = false;
+function saidaDoInicio() {
+  const v = $('inicio-video');
+  const frase = $('toque-frase');
+  const opAtual = parseFloat(getComputedStyle(frase).opacity) || 1;
+  frase.classList.remove('pulsando');
+  frase.style.opacity = opAtual;
+  frase.animate(FRASE_SAI.map((o, k) => ({ offset: k / (FRASE_SAI.length - 1), opacity: o * opAtual })),
+    { duration: (FRASE_SAI.length - 1) * 40, fill: 'forwards' });
+  v.currentTime = INICIO_SAIDA;
+  v.play().catch(() => {});
+  v.addEventListener('ended', () => { podeIniciarIntro = true; comecaJogo(); }, { once: true });
+}
+
+function comecaJogo() {
   if (CONFIG.pularIntro) {
     SOM.iniciar();                       // libera o som no mesmo toque (e já decodifica)
     carregaCena();
@@ -172,9 +237,8 @@ $('tela-inicio').addEventListener('click', () => {
     fimDaIntro(true);                    // ele espera o rádio e a trilha (no máximo 4s)
     return;
   }
-  iniciaIntro();          // primeiro de tudo: a intro começa na hora
-  SOM.iniciar();          // libera o som (os efeitos são preparados depois que a intro já está rodando)
-}, { once: true });
+  iniciaIntro();          // a intro começa logo depois da saída da tela de toque
+}
 
 
 // ===================================================================
@@ -249,6 +313,8 @@ const PRETO = 0.49;         // tela preta extra antes do vídeo da interface (o 
 const PAUSA = 7.2;          // segundo do vídeo em que ele espera o toque (logo antes da 1ª falha)
 const DESLOC = 3.067;       // o vídeo da interface está 3,067s à frente do vídeo de referência (tela preta)
 let podeTocarTitulo = false;
+let tocouNoTitulo = false;
+const TOQUE_LIBERA = 3.4;   // segundo do vídeo em que a interface começa a surgir (toque já vale)
 const VOLUME_TRANSICAO = 1.6;   // som do título subindo, mais alto que os outros efeitos (1 = original)
 
 function iniciaTelaTitulo() {
@@ -262,8 +328,23 @@ function iniciaTelaTitulo() {
       SOM.comecarTrilha(3.2);
     }, { once: true });
     cena.play().catch(() => { cena.muted = true; cena.play(); });
-    pausaEm(cena, PAUSA, () => { podeTocarTitulo = true; });
+    // o toque já vale assim que a interface começa a surgir (3,4s do vídeo);
+    // se o jogador tocar antes da pausa, a transição segue direto, sem parar
+    esperaTempo(cena, TOQUE_LIBERA, () => { podeTocarTitulo = true; });
+    pausaEm(cena, PAUSA, () => {
+      if (tocouNoTitulo) transicaoParaMenu();
+    });
   });
+}
+
+// Chama "depois" quando o vídeo passa de um segundo (sem pausar)
+function esperaTempo(video, segundo, depois) {
+  const confere = () => {
+    if (video.currentTime >= segundo) { depois(); return; }
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(confere);
+    else requestAnimationFrame(confere);
+  };
+  confere();
 }
 
 // Pausa o vídeo exatamente num segundo (confere a cada quadro desenhado)
@@ -280,10 +361,14 @@ function pausaEm(video, segundo, depois) {
   confere();
 }
 
-$('tela-menu').addEventListener('click', () => {
-  if (!podeTocarTitulo) return;
+// Um toque em qualquer lugar da tela do título leva ao menu.
+// (pointerdown: responde no primeiro toque, sem esperar o "clique" do navegador)
+$('tela-menu').addEventListener('pointerdown', () => {
+  if (!podeTocarTitulo || tocouNoTitulo) return;
+  tocouNoTitulo = true;
   podeTocarTitulo = false;
-  transicaoParaMenu();
+  if ($('cena').paused) transicaoParaMenu();   // já parado na pausa: segue agora
+  // senão, o vídeo ainda está chegando na pausa e segue direto quando chegar
 });
 
 // ===================================================================
@@ -536,8 +621,11 @@ const CFG_CONGELA = 3.0;        // segundo do fundo em que a fumaça já entrou 
 // Pincelada do título (largura 1067px): borda direita em px do recorte, medida quadro a quadro
 // no vídeo de referência. Entra dos 0,76s a 1,0s e sai dos 2,60s aos 2,76s.
 const TITULO_LARGURA = 1067;
+// A pincelada fica na tela até o jogador sair (VOLTAR); aí recolhe da direita para a esquerda
+// com a mesma curva do vídeo (TITULO_SAI, em segundos a partir do início da saída).
 const TITULO_BORDA = [[0, 0], [0.76, 0], [0.80, 415], [0.84, 593], [0.88, 736], [0.92, 835],
-  [0.96, 908], [1.00, 1067], [2.60, 1067], [2.64, 803], [2.68, 593], [2.72, 398], [2.76, 0]];
+  [0.96, 908], [1.00, 1067]];
+const TITULO_SAI = [[0, 1067], [0.04, 803], [0.08, 593], [0.12, 398], [0.16, 0]];
 const CFG_LIBERA = 1.0;         // toques liberados quando as letras terminam de acender
 const CFG_SAIDA = 0.45;         // duração da saída: letras apagam e o fundo some
 const TRACOS = 10;
@@ -694,8 +782,12 @@ function saiDaSettings() {
   cfgAnims.push(pincelVoltar.animate(VOLTAR_SAI.map(([t, f]) => ({ offset: t / 0.40, clipPath: cortePincel(f) })),
     { duration: 400, fill: 'forwards' }));
 
-  // a pincelada do título (se ainda estiver na tela) apaga junto com o fundo
-  cfgAnims.push($('cfg-pincel-titulo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: CFG_SAIDA * 1000, fill: 'forwards' }));
+  // a pincelada do título recolhe da direita para a esquerda, como as outras pinceladas
+  const pincelTitulo = $('cfg-pincel-titulo');
+  pincelTitulo.getAnimations().forEach((a) => a.cancel());
+  const fimTitulo = TITULO_SAI[TITULO_SAI.length - 1][0];
+  cfgAnims.push(pincelTitulo.animate(TITULO_SAI.map(([t, x]) => ({
+    offset: t / fimTitulo, clipPath: 'inset(0 ' + (TITULO_LARGURA - x) + 'px 0 0)' })), { duration: fimTitulo * 1000, fill: 'forwards' }));
   const fundo = $('cfg-fundo');
   cfgAnims.push(fundo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CFG_SAIDA * 1000, easing: 'ease-in', fill: 'forwards' }));
   at(CFG_SAIDA + 0.05, () => {

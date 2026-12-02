@@ -16,7 +16,14 @@
 
     <!-- ===== TELA 0: toque para iniciar (libera o som) ===== -->
     <section class="tela" id="tela-inicio">
-      <p class="aviso piscando">TOQUE PARA INICIAR</p>
+      <!-- fundo com a luz surgindo (vídeo) e a frase por cima, em 4 partes que acendem em tempos diferentes -->
+      <video id="inicio-video" class="video-cena" src="img/inicio.mp4" muted playsinline webkit-playsinline x5-playsinline disablepictureinpicture disableremoteplayback preload="auto"></video>
+      <div id="toque-frase">
+        <img class="toque-parte" src="img/toque-frase.png" alt="">
+        <img class="toque-parte" src="img/toque-frase.png" alt="">
+        <img class="toque-parte" src="img/toque-frase.png" alt="">
+        <img class="toque-parte" src="img/toque-frase.png" alt="TOQUE PARA INICIAR">
+      </div>
     </section>
 
     <!-- ===== TELA 1: vídeo de apresentação ===== -->
