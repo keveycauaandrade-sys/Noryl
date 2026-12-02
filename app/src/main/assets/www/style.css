@@ -168,20 +168,22 @@ html, body {
   background: linear-gradient(90deg, rgba(214, 243, 255, 0.22), rgba(214, 243, 255, 0.08) 80%, rgba(214, 243, 255, 0));
   clip-path: inset(0 100% 0 0);
 }
-/* borda da faixa: filete de neon na ponta esquerda + linhas finas em cima e embaixo que somem para a direita */
-.cfg-luz::before {
-  content: ''; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 5px;
-  border-radius: 3px; background: #d6f3ff;
-  box-shadow: 0 0 8px rgba(94, 200, 255, 0.95), 0 0 18px rgba(94, 200, 255, 0.6);
-}
-.cfg-luz::after {
-  content: ''; position: absolute; inset: 0;
-  border-top: 1px solid; border-bottom: 1px solid;
-  border-image: linear-gradient(90deg, rgba(214, 243, 255, 0.7), rgba(214, 243, 255, 0.15) 70%, rgba(214, 243, 255, 0)) 1;
-}
 #cfg-musica  .cfg-luz { top: 430px; }
 #cfg-efeitos .cfg-luz { top: 550px; }
 #cfg-intro   .cfg-luz { top: 670px; }
+
+/* borda azul da faixa: barra de neon do lado de fora, à esquerda da faixa de luz */
+.cfg-borda {
+  position: absolute; left: 178px; width: 12px; height: 110px;
+  border-radius: 2px; background: #7fd6ff;
+  box-shadow: 0 0 10px rgba(94, 200, 255, 0.95), 0 0 24px rgba(94, 200, 255, 0.55);
+  opacity: 0; transform: scaleY(0.2);
+  transition: opacity 0.12s linear, transform 0.15s ease-out;
+}
+.cfg-linha.ativa .cfg-borda { opacity: 1; transform: scaleY(1); }
+#cfg-musica  .cfg-borda { top: 430px; }
+#cfg-efeitos .cfg-borda { top: 550px; }
+#cfg-intro   .cfg-borda { top: 670px; }
 
 /* VOLTAR: pincelada própria (recorte x 0–607, y 865–949 da arte), pintada da esquerda para a direita */
 .cfg-pincel-voltar {

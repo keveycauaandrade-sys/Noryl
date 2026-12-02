@@ -680,7 +680,7 @@ function saiDaSettings() {
   ['musica', 'efeitos', 'intro', 'voltar'].forEach((nome) => {
     const linha = linhaCfg(nome);
     const curva = ultimaCurva(nome, 'sai');
-    ['.cfg-controle', '.cfg-negrito', '.cfg-luz'].forEach((sel) => {
+    ['.cfg-controle', '.cfg-negrito', '.cfg-luz', '.cfg-borda'].forEach((sel) => {
       const el = linha.querySelector(sel);
       if (!el) return;
       // a curva de saída multiplica a opacidade atual
