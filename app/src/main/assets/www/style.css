@@ -139,39 +139,35 @@ html, body {
 .menu-ativo .toque-opcao { display: block; }
 
 /* ====== TELA SETTINGS ======
-   Posições em px do palco, medidas no vídeo de referência (Interface Noryl). */
+   Linhas nas posições de sempre (topo 430 / 550 / 670 / 850, 110px de altura);
+   as palavras são as artes do jogo (normal e negrito), posicionadas pelo script.js. */
 #tela-settings { background: #000; }
 #cfg-fundo { z-index: 0; }
-#cfg-pincel-titulo {          /* recorte x 32–1099, y 38–472 da arte das pinceladas */
-  position: absolute; left: 32px; top: 38px; width: 1067px; height: 434px;
-  clip-path: inset(0 1067px 0 0);
-  pointer-events: none;
-}
 .cfg-palavra { position: absolute; pointer-events: none; }
 .cfg-palavra img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; }
 
 /* cada linha ocupa o palco inteiro; só o que é tocável recebe toque */
 .cfg-linha { position: absolute; inset: 0; pointer-events: none; }
 .cfg-negrito { position: absolute; opacity: 0; pointer-events: none; }
+/* selecionada: a palavra troca para o negrito (como no menu) */
+.cfg-linha.ativa .cfg-negrito { opacity: 1; }
+.cfg-linha.ativa .cfg-palavra { opacity: 0; }
 
-/* faixa de luz branca: liga a palavra ao controle, por baixo da pincelada */
+/* faixa de luz branca atrás da linha selecionada: liga a palavra ao controle */
 .cfg-luz {
   position: absolute; left: 200px; width: 1520px; height: 110px;
   background: linear-gradient(90deg, rgba(214, 243, 255, 0.22), rgba(214, 243, 255, 0.08) 80%, rgba(214, 243, 255, 0));
   clip-path: inset(0 100% 0 0);
 }
-/* pincelada de spray das linhas (recorte x 1100–1730, y 371–614 da arte) */
-.cfg-spray {
-  position: absolute; left: 168px; width: 630px; height: 243px;
-  clip-path: inset(0 630px 0 0);
-}
-#cfg-musica  .cfg-luz { top: 323px; }  #cfg-musica  .cfg-spray { top: 289px; }
-#cfg-efeitos .cfg-luz { top: 488px; }  #cfg-efeitos .cfg-spray { top: 447px; }
-#cfg-intro   .cfg-luz { top: 648px; }  #cfg-intro   .cfg-spray { top: 607px; }
+#cfg-musica  .cfg-luz { top: 430px; }
+#cfg-efeitos .cfg-luz { top: 550px; }
+#cfg-intro   .cfg-luz { top: 670px; }
 
-/* VOLTAR: pincelada do menu principal, no lugar medido no vídeo */
-.cfg-pincel-menu { position: absolute; inset: 0; transform: translate(-185px, 388px); pointer-events: none; }
-.cfg-pincel-menu img { display: block; width: 1920px; height: 1080px; clip-path: inset(0 1779px 0 0); }
+/* VOLTAR: pincelada própria (recorte x 0–607, y 865–949 da arte), pintada da esquerda para a direita */
+.cfg-pincel-voltar {
+  position: absolute; left: 0; top: 865px; width: 607px; height: 84px;
+  clip-path: inset(0 607px 0 0); pointer-events: none;
+}
 
 /* áreas de toque invisíveis sobre as palavras */
 .cfg-toque {
@@ -179,10 +175,10 @@ html, body {
   background: transparent; border: 0; padding: 0; margin: 0;
   pointer-events: auto; -webkit-tap-highlight-color: transparent; outline: none;
 }
-#cfg-musica  .cfg-toque { top: 313px; }
-#cfg-efeitos .cfg-toque { top: 478px; }
-#cfg-intro   .cfg-toque { top: 638px; }
-#cfg-voltar  .cfg-toque { top: 842px; }
+#cfg-musica  .cfg-toque { top: 420px; }
+#cfg-efeitos .cfg-toque { top: 540px; }
+#cfg-intro   .cfg-toque { top: 660px; }
+#cfg-voltar  .cfg-toque { top: 840px; }
 
 /* controles do lado direito (barras de volume e VER/PULAR) */
 .cfg-controle { opacity: 0; }
@@ -191,8 +187,8 @@ html, body {
   padding: 0 9px; display: flex; gap: 18px;
   touch-action: none; pointer-events: auto;
 }
-#cfg-musica  .cfg-barra { top: 333px; }
-#cfg-efeitos .cfg-barra { top: 498px; }
+#cfg-musica  .cfg-barra { top: 440px; }
+#cfg-efeitos .cfg-barra { top: 560px; }
 .cfg-traco {
   width: 56px; height: 90px; flex: none;
   background: #d6f3ff; transform: skewX(-12deg);
@@ -201,7 +197,7 @@ html, body {
   pointer-events: none;
 }
 .cfg-traco.aceso { opacity: 1; }
-.cfg-opcoes { position: absolute; left: 820px; top: 648px; height: 110px; display: flex; gap: 80px; }
+.cfg-opcoes { position: absolute; left: 820px; top: 670px; height: 110px; display: flex; gap: 80px; }
 .cfg-opcao {
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-style: italic; color: #d6f3ff;
   line-height: 110px; font-size: 64px; font-weight: 500; letter-spacing: 3px;

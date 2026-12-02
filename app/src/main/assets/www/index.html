@@ -73,18 +73,16 @@
 
     <!-- ===== Tela de configurações ===== -->
     <section class="tela escondida" id="tela-settings">
-      <!-- Fundo: fumaça e bordas. Entra, congela e só termina ao voltar para o menu -->
+      <!-- Fundo: fumaça. Entra, congela e some junto com tudo ao voltar para o menu -->
       <video id="cfg-fundo" class="video-cena" src="img/settings-fundo.mp4" muted playsinline webkit-playsinline x5-playsinline disablepictureinpicture disableremoteplayback preload="auto"></video>
 
-      <!-- Título: pincelada grande que passa atrás dele na entrada -->
-      <img id="cfg-pincel-titulo" src="img/cfg-pincel-titulo.png" alt="">
+      <!-- Título -->
       <div class="cfg-palavra" data-palavra="settings"></div>
 
-      <!-- Cada linha: faixa de luz, pincelada, palavra (letras + negrito), controle e área de toque.
+      <!-- Cada linha: faixa de luz, palavra (letras + negrito), controle e área de toque.
            As letras e as posições das palavras são montadas pelo script.js -->
       <div class="cfg-linha" id="cfg-musica">
         <div class="cfg-luz"></div>
-        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
         <div class="cfg-palavra" data-palavra="musica"></div>
         <img class="cfg-negrito" src="img/cfg-musica-b.png" alt="">
         <div class="cfg-barra cfg-controle"></div>
@@ -92,7 +90,6 @@
       </div>
       <div class="cfg-linha" id="cfg-efeitos">
         <div class="cfg-luz"></div>
-        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
         <div class="cfg-palavra" data-palavra="efeitos"></div>
         <img class="cfg-negrito" src="img/cfg-efeitos-b.png" alt="">
         <div class="cfg-barra cfg-controle"></div>
@@ -100,7 +97,6 @@
       </div>
       <div class="cfg-linha" id="cfg-intro">
         <div class="cfg-luz"></div>
-        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
         <div class="cfg-palavra" data-palavra="intro"></div>
         <img class="cfg-negrito" src="img/cfg-intro-b.png" alt="">
         <div class="cfg-opcoes cfg-controle">
@@ -109,9 +105,10 @@
         <button class="cfg-toque" type="button" aria-label="Intro"></button>
       </div>
       <div class="cfg-linha" id="cfg-voltar">
-        <!-- mesma pincelada do menu principal, descida até o VOLTAR -->
-        <div class="cfg-pincel-menu"><img src="img/pincel.png" alt=""></div>
+        <!-- pincelada do VOLTAR (arte própria) -->
+        <img class="cfg-pincel-voltar" src="img/cfg-pincel-voltar.png" alt="">
         <div class="cfg-palavra" data-palavra="voltar"></div>
+        <img class="cfg-negrito" src="img/cfg-voltar-b.png" alt="">
         <button class="cfg-toque" type="button" aria-label="Voltar"></button>
       </div>
     </section>
