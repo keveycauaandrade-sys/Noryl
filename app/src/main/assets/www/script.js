@@ -73,17 +73,34 @@ const SOM = {
       this.ganhos[canal] = g;
     });
     this.ctx.resume && this.ctx.resume();
-    // decodifica os sons só depois de 2s, para não atrasar o começo da intro
-    // (pulando a intro, decodifica na hora: o título já vem logo em seguida)
-    this.prontos = new Promise((ok) => setTimeout(() => this.carregar().then(ok), CONFIG.pularIntro ? 0 : 2000));
+    // a decodificação só começa em carregarJa() (perto do fim da intro), para não travar o vídeo
+    // prontos = rádio e trilha decodificados (o que o título precisa); o resto vem depois
+    this.prontos = new Promise((ok) => { this.resolveProntos = ok; });
+    if (CONFIG.pularIntro) this.carregarJa();   // pulando a intro o título vem logo em seguida
   },
-  // decodifica todos os sons; a promessa termina quando todos acabaram (mesmo se algum falhar)
-  carregar() {
-    return Promise.all(Object.entries(SONS_DADOS).map(([nome, url]) =>
-      fetch(url).then((r) => r.arrayBuffer())
-        .then((b) => new Promise((ok, erro) => this.ctx.decodeAudioData(b, ok, erro)))
-        .then((buf) => { this.buffers[nome] = buf; })
-        .catch(() => {})));
+  // dispara a decodificação uma única vez
+  carregarJa() {
+    if (!this.ctx || this.carregando) return;
+    this.carregando = true;
+    this.carregar().then(this.resolveProntos);   // garantia, se rádio ou trilha falharem
+  },
+  // decodifica um som por vez (rádio e trilha primeiro), com pausa de 30ms entre eles;
+  // termina quando todos acabaram (mesmo se algum falhar)
+  async carregar() {
+    const ordem = ['radio', 'trilha'].concat(Object.keys(SONS_DADOS).filter((n) => n !== 'radio' && n !== 'trilha'));
+    for (const nome of ordem) {
+      if (!SONS_DADOS[nome]) continue;
+      try {
+        const b = await fetch(SONS_DADOS[nome]).then((r) => r.arrayBuffer());
+        this.buffers[nome] = await new Promise((ok, erro) => this.ctx.decodeAudioData(b, ok, erro));
+      } catch (e) {}
+      if (nome === 'trilha') {
+        this.resolveProntos && this.resolveProntos();
+        // se o título já pediu a trilha antes dela ficar pronta, ela entra agora
+        if (this.trilhaPendente) { this.trilhaPendente = false; this.comecarTrilha(0); }
+      }
+      await new Promise((ok) => setTimeout(ok, 30));
+    }
   },
   // muda o volume de um canal ('musica' ou 'efeitos'), nível 0 a 10; funciona mesmo sem o som iniciado
   volume(canal, nivel) {
@@ -113,7 +130,7 @@ const SOM = {
   comecarTrilha(atraso) {
     if (this.trilha) return;
     const fonte = this.tocar('trilha', atraso, 0, { loop: true, canal: 'musica' });
-    if (!fonte) return;
+    if (!fonte) { this.trilhaPendente = !!this.ctx; return; }   // ainda decodificando: entra quando chegar
     // A trilha repete a partir do ponto em que a música termina (76,74s),
     // pulando o vazio do final. O início é contado do primeiro som real do arquivo.
     const dados = fonte.buffer.getChannelData(0);
@@ -146,15 +163,13 @@ $('tela-inicio').addEventListener('click', () => {
     try { pedirTelaCheia && pedirTelaCheia.call(document.documentElement).catch?.(() => {}); } catch (e) {}
   }
   if (CONFIG.pularIntro) {
-    SOM.iniciar();                       // libera o som no mesmo toque
-    $('cena').load();
+    SOM.iniciar();                       // libera o som no mesmo toque (e já decodifica)
+    carregaCena();
     const v = $('intro-video');          // a intro não vai ser usada: libera a memória já
     v.removeAttribute('src');
     v.load();
     $('tela-inicio').classList.add('escondida');   // tela preta enquanto os sons decodificam
-    // o título só começa com o rádio e a trilha prontos (no máximo 4s de espera)
-    const espera = new Promise((ok) => setTimeout(ok, 4000));
-    Promise.race([SOM.prontos || Promise.resolve(), espera]).then(() => fimDaIntro(true));
+    fimDaIntro(true);                    // ele espera o rádio e a trilha (no máximo 4s)
     return;
   }
   iniciaIntro();          // primeiro de tudo: a intro começa na hora
@@ -166,6 +181,18 @@ $('tela-inicio').addEventListener('click', () => {
 // TELA 1 — VÍDEO DE APRESENTAÇÃO (com botão discreto de pular)
 // ===================================================================
 let introAcabou = false;
+let cenaCarregando = false;
+function carregaCena() {              // só uma vez: recarregar reiniciaria o download
+  if (cenaCarregando) return;
+  cenaCarregando = true;
+  preCarrega('cena');
+}
+// com preload="none" no HTML, o load() sozinho não baixa nada: liga o preload antes
+function preCarrega(id) {
+  const v = $(id);
+  v.preload = 'auto';
+  v.load();
+}
 
 function iniciaIntro() {
   const video = $('intro-video');
@@ -173,8 +200,12 @@ function iniciaIntro() {
   mostraTela('tela-intro');
   video.currentTime = 0;
   video.play().catch(() => { video.muted = true; video.play(); }); // se o som for bloqueado, roda mudo
-  // a cena do título começa a carregar só quando a intro já está rodando
-  video.addEventListener('playing', () => at(2.5, () => { if (!introAcabou) $('cena').load(); }), { once: true });
+  // perto do fim da intro: cena (8s antes) e sons (depois dos 17s, o título já passou)
+  video.addEventListener('timeupdate', () => {
+    if (introAcabou || !video.duration) return;
+    if (video.currentTime >= video.duration - 8) carregaCena();
+    if (video.currentTime >= 17) SOM.carregarJa();
+  });
   at(3, () => $('pular').classList.add('visivel'));
   video.addEventListener('ended', () => fimDaIntro(false), { once: true });
   // Se o aparelho abrir o vídeo no player dele e o jogador fechar, segue para o título
@@ -184,6 +215,8 @@ function iniciaIntro() {
 $('pular').addEventListener('click', (e) => {
   e.stopPropagation();
   $('pular').classList.remove('visivel');
+  carregaCena();                       // adianta a cena e os sons enquanto a cortina fecha
+  SOM.carregarJa();
   cortina(true);                       // escurece em 0,8s
   at(0.85, () => fimDaIntro(true));
 });
@@ -196,8 +229,12 @@ function fimDaIntro(pulou) {
   video.removeAttribute('src');        // libera memória do celular
   video.load();
   if (document.webkitFullscreenElement === video && document.webkitExitFullscreen) document.webkitExitFullscreen();
+  carregaCena();
+  SOM.carregarJa();
   mostraTela('tela-menu');
-  iniciaTelaTitulo();
+  // o título só começa com o rádio e a trilha prontos (no máximo 4s de espera); a tela fica preta
+  const espera = new Promise((ok) => setTimeout(ok, 4000));
+  Promise.race([SOM.prontos || Promise.resolve(), espera]).then(iniciaTelaTitulo);
   if (pulou) at(0.05, () => cortina(false));
 }
 
@@ -216,7 +253,7 @@ let podeTocarTitulo = false;
 function iniciaTelaTitulo() {
   const cena = $('cena');
   cena.currentTime = 0;
-  ['loop-a', 'loop-b', 'saida'].forEach((id) => $(id).load());   // deixa o loop e a saída carregando
+  ['loop-a', 'loop-b', 'saida', 'cfg-fundo'].forEach(preCarrega);   // deixa o loop, a saída e o fundo da Settings carregando
   at(PRETO, () => {
     // rádio na tela preta e a trilha aos 3,2s (logo antes da interface surgir), em loop
     cena.addEventListener('playing', () => {
@@ -494,7 +531,12 @@ const CFG_PALAVRAS = {
 };
 
 const QUADRO = 1 / 25;
-const CFG_CONGELA = 4.0;        // segundo do fundo em que a fumaça já entrou toda (fica parado daqui)
+const CFG_CONGELA = 3.0;        // segundo do fundo em que a fumaça já entrou toda (fica parado daqui)
+// Pincelada do título (largura 1067px): borda direita em px do recorte, medida quadro a quadro
+// no vídeo de referência. Entra dos 0,76s a 1,0s e sai dos 2,60s aos 2,76s.
+const TITULO_LARGURA = 1067;
+const TITULO_BORDA = [[0, 0], [0.76, 0], [0.80, 415], [0.84, 593], [0.88, 736], [0.92, 835],
+  [0.96, 908], [1.00, 1067], [2.60, 1067], [2.64, 803], [2.68, 593], [2.72, 398], [2.76, 0]];
 const CFG_LIBERA = 1.0;         // toques liberados quando as letras terminam de acender
 const CFG_SAIDA = 0.45;         // duração da saída: letras apagam e o fundo some
 const TRACOS = 10;
@@ -616,6 +658,9 @@ function abreSettings() {
   ['musica', 'efeitos', 'intro'].forEach((nome) => {
     animaQuadros(linhaCfg(nome).querySelector('.cfg-controle'), ultimaCurva(nome, 'entra'));
   });
+  const total = TITULO_BORDA[TITULO_BORDA.length - 1][0];
+  cfgAnims.push($('cfg-pincel-titulo').animate(TITULO_BORDA.map(([t, x]) => ({
+    offset: t / total, clipPath: 'inset(0 ' + (TITULO_LARGURA - x) + 'px 0 0)' })), { duration: total * 1000, fill: 'both' }));
   at(CFG_LIBERA, () => { if (!cfgSaindo) ocupado = false; });
 }
 
@@ -648,6 +693,8 @@ function saiDaSettings() {
   cfgAnims.push(pincelVoltar.animate(VOLTAR_SAI.map(([t, f]) => ({ offset: t / 0.40, clipPath: cortePincel(f) })),
     { duration: 400, fill: 'forwards' }));
 
+  // a pincelada do título (se ainda estiver na tela) apaga junto com o fundo
+  cfgAnims.push($('cfg-pincel-titulo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: CFG_SAIDA * 1000, fill: 'forwards' }));
   const fundo = $('cfg-fundo');
   cfgAnims.push(fundo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CFG_SAIDA * 1000, easing: 'ease-in', fill: 'forwards' }));
   at(CFG_SAIDA + 0.05, () => {
