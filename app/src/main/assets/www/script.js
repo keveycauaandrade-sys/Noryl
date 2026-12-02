@@ -502,8 +502,12 @@ const TRACO_PASSO = 74;         // 56px de traço + 18px de vão
 const TRACO_MARGEM = 9;         // folga da barra antes do 1º traço
 const INTERVALO_SOM_EFEITO = 0.12;   // segundos entre sons de teste ao arrastar EFEITOS
 const LUZ_ENTRA = [{ clipPath: 'inset(0 100% 0 0)', opacity: 0.6 }, { clipPath: 'inset(0 0% 0 0)', opacity: 1 }];
-// VOLTAR (pincelada do menu, deslocada 185px): recolhe na saída da tela, borda direita por quadro
-const VOLTAR_SAI = [[0, 575], [0.16, 575], [0.20, 550], [0.24, 534], [0.28, 455], [0.32, 271], [0.36, 96], [0.40, -44]];
+// Pincelada do VOLTAR (largura 607px): borda direita em fração da largura, medida no vídeo
+// de referência — entra em 0,2s rápida no começo; recolhe na saída da tela.
+const VOLTAR_LARGURA = 607;
+const VOLTAR_ENTRA = [[0, 0], [0.1, 0.2], [0.3, 0.55], [0.5, 0.72], [0.7, 0.86], [1, 1]];
+const VOLTAR_SAI = [[0, 1], [0.16, 1], [0.20, 0.96], [0.24, 0.93], [0.28, 0.80], [0.32, 0.51], [0.36, 0.23], [0.40, 0]];
+const cortePincel = (f) => 'inset(0 ' + Math.round(VOLTAR_LARGURA * (1 - f)) + 'px 0 0)';
 
 const letrasCfg = {};           // nome da palavra -> [img de cada letra]
 let cfgAtiva = null;            // linha selecionada da Settings
@@ -545,16 +549,6 @@ function animaQuadros(el, valores, atraso = 0) {
   cfgAnims.push(a);
   return a;
 }
-// recorte da direita a partir da borda direita (px do palco) de um elemento que começa em "esq"
-const corte = (borda, esq, largura) => 'inset(0 ' + Math.max(0, Math.min(largura, esq + largura - borda)) + 'px 0 0)';
-// mesma coisa, mas com [segundo, borda]
-function animaBordaTempo(el, pontos, esq, largura) {
-  const total = pontos[pontos.length - 1][0];
-  const quadros = pontos.map(([t, b]) => ({ offset: t / total, clipPath: corte(b, esq, largura) }));
-  const a = el.animate(quadros, { duration: total * 1000, fill: 'both' });
-  cfgAnims.push(a);
-  return a;
-}
 const ultimaCurva = (nome, tipo) => { const c = CFG_PALAVRAS[nome][tipo]; return c[c.length - 1]; };
 const linhaCfg = (nome) => $('cfg-' + nome);
 
@@ -571,12 +565,12 @@ function marcaLinha(nome, liga) {
   const linha = linhaCfg(nome);
   linha.classList.toggle('ativa', liga);
   if (nome === 'voltar') {
-    const img = linha.querySelector('.cfg-pincel-menu img');
+    const img = linha.querySelector('.cfg-pincel-voltar');
     const atual = getComputedStyle(img).clipPath;
     img.getAnimations().forEach((a) => a.cancel());
     cfgAnims.push(liga
-      ? img.animate(PINCEL_ENTRA, { duration: 200, fill: 'forwards' })
-      : img.animate([{ clipPath: atual }, { clipPath: PINCEL_FECHADO }], { duration: 80, easing: 'ease-in', fill: 'forwards' }));
+      ? img.animate(VOLTAR_ENTRA.map(([o, f]) => ({ offset: o, clipPath: cortePincel(f) })), { duration: 200, fill: 'forwards' })
+      : img.animate([{ clipPath: atual }, { clipPath: cortePincel(0) }], { duration: 80, easing: 'ease-in', fill: 'forwards' }));
     return;
   }
   const luz = linha.querySelector('.cfg-luz');
@@ -649,9 +643,10 @@ function saiDaSettings() {
       animaQuadros(el, curva.map((v) => +(v * base).toFixed(2)));
     });
   });
-  const pincelVoltar = linhaCfg('voltar').querySelector('.cfg-pincel-menu img');
+  const pincelVoltar = linhaCfg('voltar').querySelector('.cfg-pincel-voltar');
   pincelVoltar.getAnimations().forEach((a) => a.cancel());
-  animaBordaTempo(pincelVoltar, VOLTAR_SAI.map(([t, b]) => [t, b + 185]), 0, 1920);
+  cfgAnims.push(pincelVoltar.animate(VOLTAR_SAI.map(([t, f]) => ({ offset: t / 0.40, clipPath: cortePincel(f) })),
+    { duration: 400, fill: 'forwards' }));
 
   const fundo = $('cfg-fundo');
   cfgAnims.push(fundo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CFG_SAIDA * 1000, easing: 'ease-in', fill: 'forwards' }));

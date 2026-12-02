@@ -163,9 +163,11 @@ html, body {
 #cfg-efeitos .cfg-luz { top: 550px; }
 #cfg-intro   .cfg-luz { top: 670px; }
 
-/* VOLTAR: pincelada do menu principal, descida até a linha dele */
-.cfg-pincel-menu { position: absolute; inset: 0; transform: translate(-185px, 388px); pointer-events: none; }
-.cfg-pincel-menu img { display: block; width: 1920px; height: 1080px; clip-path: inset(0 1779px 0 0); }
+/* VOLTAR: pincelada própria (recorte x 0–607, y 865–949 da arte), pintada da esquerda para a direita */
+.cfg-pincel-voltar {
+  position: absolute; left: 0; top: 865px; width: 607px; height: 84px;
+  clip-path: inset(0 607px 0 0); pointer-events: none;
+}
 
 /* áreas de toque invisíveis sobre as palavras */
 .cfg-toque {
