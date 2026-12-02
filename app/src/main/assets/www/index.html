@@ -71,6 +71,51 @@
       <p class="aviso pequeno">toque para voltar ao menu</p>
     </section>
 
+    <!-- ===== Tela de configurações ===== -->
+    <section class="tela escondida" id="tela-settings">
+      <!-- Fundo: fumaça e bordas. Entra, congela e só termina ao voltar para o menu -->
+      <video id="cfg-fundo" class="video-cena" src="img/settings-fundo.mp4" muted playsinline webkit-playsinline x5-playsinline disablepictureinpicture disableremoteplayback preload="auto"></video>
+
+      <!-- Título: pincelada grande que passa atrás dele na entrada -->
+      <img id="cfg-pincel-titulo" src="img/cfg-pincel-titulo.png" alt="">
+      <div class="cfg-palavra" data-palavra="settings"></div>
+
+      <!-- Cada linha: faixa de luz, pincelada, palavra (letras + negrito), controle e área de toque.
+           As letras e as posições das palavras são montadas pelo script.js -->
+      <div class="cfg-linha" id="cfg-musica">
+        <div class="cfg-luz"></div>
+        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
+        <div class="cfg-palavra" data-palavra="musica"></div>
+        <img class="cfg-negrito" src="img/cfg-musica-b.png" alt="">
+        <div class="cfg-barra cfg-controle"></div>
+        <button class="cfg-toque" type="button" aria-label="Música"></button>
+      </div>
+      <div class="cfg-linha" id="cfg-efeitos">
+        <div class="cfg-luz"></div>
+        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
+        <div class="cfg-palavra" data-palavra="efeitos"></div>
+        <img class="cfg-negrito" src="img/cfg-efeitos-b.png" alt="">
+        <div class="cfg-barra cfg-controle"></div>
+        <button class="cfg-toque" type="button" aria-label="Efeitos"></button>
+      </div>
+      <div class="cfg-linha" id="cfg-intro">
+        <div class="cfg-luz"></div>
+        <img class="cfg-spray" src="img/cfg-spray.png" alt="">
+        <div class="cfg-palavra" data-palavra="intro"></div>
+        <img class="cfg-negrito" src="img/cfg-intro-b.png" alt="">
+        <div class="cfg-opcoes cfg-controle">
+          <span id="cfg-ver" class="cfg-opcao">VER</span><span id="cfg-pular" class="cfg-opcao">PULAR</span>
+        </div>
+        <button class="cfg-toque" type="button" aria-label="Intro"></button>
+      </div>
+      <div class="cfg-linha" id="cfg-voltar">
+        <!-- mesma pincelada do menu principal, descida até o VOLTAR -->
+        <div class="cfg-pincel-menu"><img src="img/pincel.png" alt=""></div>
+        <div class="cfg-palavra" data-palavra="voltar"></div>
+        <button class="cfg-toque" type="button" aria-label="Voltar"></button>
+      </div>
+    </section>
+
     <!-- Cortina preta para as transições entre telas -->
     <div id="cortina"></div>
   </main>
