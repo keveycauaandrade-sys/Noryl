@@ -267,10 +267,10 @@ function iniciaIntro() {
   mostraTela('tela-intro');
   video.currentTime = 0;
   video.play().catch(() => { video.muted = true; video.play(); }); // se o som for bloqueado, roda mudo
-  // perto do fim da intro: cena (8s antes) e sons (depois dos 17s, o título já passou)
+  // durante a intro: sons (depois dos 17s, o título já passou) e a cena do título (depois dos 20s)
   video.addEventListener('timeupdate', () => {
     if (introAcabou || !video.duration) return;
-    if (video.currentTime >= video.duration - 8) carregaCena();
+    if (video.currentTime >= 20) carregaCena();   // a cena (14 MB) começa a baixar bem antes do fim da intro
     if (video.currentTime >= 17) SOM.carregarJa();
   });
   at(3, () => $('pular').classList.add('visivel'));
