@@ -249,6 +249,7 @@ const PRETO = 0.49;         // tela preta extra antes do vídeo da interface (o 
 const PAUSA = 7.2;          // segundo do vídeo em que ele espera o toque (logo antes da 1ª falha)
 const DESLOC = 3.067;       // o vídeo da interface está 3,067s à frente do vídeo de referência (tela preta)
 let podeTocarTitulo = false;
+const VOLUME_TRANSICAO = 1.6;   // som do título subindo, mais alto que os outros efeitos (1 = original)
 
 function iniciaTelaTitulo() {
   const cena = $('cena');
@@ -293,7 +294,7 @@ function transicaoParaMenu() {
   const cena = $('cena');
   cena.addEventListener('playing', () => {
     const agora = cena.currentTime;
-    SOM.tocar('transicao', 7.25 - agora);   // título subindo (aos 7,25s do vídeo)
+    SOM.tocar('transicao', 7.25 - agora, 0, { volume: VOLUME_TRANSICAO });   // título subindo (aos 7,25s do vídeo)
 
     // Menu: cada linha pisca como neon falhando até firmar (quadros de 1/25s)
     const Q = 1 / 25;
