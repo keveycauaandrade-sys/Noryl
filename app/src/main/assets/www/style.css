@@ -164,7 +164,7 @@ html, body {
 
 /* faixa de luz branca atrás da linha selecionada: liga a palavra ao controle */
 .cfg-luz {
-  position: absolute; left: 200px; width: 1520px; height: 110px;
+  position: absolute; left: 242px; width: 1478px; height: 110px;
   background: linear-gradient(90deg, rgba(214, 243, 255, 0.22), rgba(214, 243, 255, 0.08) 80%, rgba(214, 243, 255, 0));
   clip-path: inset(0 100% 0 0);
 }
@@ -174,7 +174,7 @@ html, body {
 
 /* borda azul da faixa: barra de neon do lado de fora, à esquerda da faixa de luz */
 .cfg-borda {
-  position: absolute; left: 178px; width: 12px; height: 110px;
+  position: absolute; left: 222px; width: 12px; height: 110px;
   border-radius: 2px; background: #7fd6ff;
   box-shadow: 0 0 10px rgba(94, 200, 255, 0.95), 0 0 24px rgba(94, 200, 255, 0.55);
   opacity: 0; transform: scaleY(0.2);
