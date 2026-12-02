@@ -112,6 +112,11 @@ const SOM = {
   tocar(nome, atraso = 0, offset = 0, opcoes = {}) {
     const buf = this.buffers[nome];
     if (!this.ctx || !buf) return null;
+    // som suspenso: tenta liberar e não agenda (senão tudo toca junto e atrasado depois)
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch?.(() => {});
+      if (!opcoes.loop) return null;
+    }
     const fonte = this.ctx.createBufferSource();
     fonte.buffer = buf;
     if (opcoes.loop) fonte.loop = true;
@@ -142,6 +147,13 @@ const SOM = {
     this.trilha = fonte;
   }
 };
+
+// ---------- SOM SEMPRE LIBERADO ----------
+// O iPhone só libera o som em "click"/"touchend" (não em "pointerdown"). A cada toque desses,
+// se o som estiver suspenso, ele volta. Assim os efeitos nunca ficam presos esperando.
+['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
+  if (SOM.ctx && SOM.ctx.state !== 'running') SOM.ctx.resume().catch?.(() => {});
+}, true));
 
 // ---------- TROCA DE TELAS ----------
 function mostraTela(id) {
@@ -210,6 +222,18 @@ $('tela-inicio').addEventListener('pointerdown', () => {
     if (p && p.catch) p.catch(() => {});
   }
   if (podeTocarInicio) saidaDoInicio();   // antes da frase formar, a saída espera ela terminar
+});
+
+// No iPhone o "click" do mesmo toque é que libera de verdade o som e a intro com áudio
+$('tela-inicio').addEventListener('click', () => {
+  SOM.iniciar();
+  if (SOM.ctx && SOM.ctx.state !== 'running') SOM.ctx.resume().catch?.(() => {});
+  const intro = $('intro-video');
+  if (!CONFIG.pularIntro && intro.paused && $('tela-intro').classList.contains('escondida')) {
+    const p = intro.play();
+    intro.pause();
+    if (p && p.catch) p.catch(() => {});
+  }
 });
 
 // Saída: a tela inteira (fundo + frase) apaga até o preto com a mesma curva do final do vídeo
