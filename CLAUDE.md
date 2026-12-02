@@ -11,7 +11,7 @@ Jogo em **HTML + CSS + JavaScript puro** (sem framework, sem build, sem npm) rod
 | `app/src/main/assets/www/style.css` | Palco fixo 1920×1080 escalado por `--scale`, camadas, estados |
 | `app/src/main/assets/www/som/*.m4a` | Sons originais |
 | `app/src/main/assets/www/sons.js` | **Gerado** (base64 dos sons, 2,4 MB). Regenerar: `python3 ferramentas/gerar-sons.py` |
-| `app/src/main/assets/www/img/` | PNGs das artes do menu e vídeos `.mp4` (intro 38 MB, cena 14 MB) |
+| `app/src/main/assets/www/img/` | PNGs das artes do menu e vídeos `.mp4` (intro 2K, cena 14 MB) |
 | `app/src/main/java/com/zunu/noryl/MainActivity.java` | WebView: abre `index.html?app=1`, tela cheia, `localStorage` ligado |
 | `.github/workflows/build-apk.yml` | Todo push gera o APK (Releases `teste-N`) |
 | `.github/workflows/site.yml` | Push na `main` publica a pasta `www` no GitHub Pages |
