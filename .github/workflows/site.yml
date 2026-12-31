@@ -1,0 +1,37 @@
+name: Publicar o jogo na web (teste no navegador)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      # Monta o site: a interface (www) na raiz e a casa 3D em /casa3d/ (fora do APK)
+      - name: Montar o site
+        run: |
+          mkdir -p _site
+          cp -r app/src/main/assets/www/. _site/
+          if [ -d casa3d ]; then cp -r casa3d _site/casa3d; fi
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
